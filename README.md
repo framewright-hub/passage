@@ -1,0 +1,156 @@
+<p align="center">
+  <img src="docs/media/icon.png" width="128" alt="Passage icon">
+</p>
+
+<h1 align="center">Passage: Find and Cite</h1>
+<p align="center">by Framewright</p>
+
+<p align="center">
+A free Mac app for students and researchers who remember what a paper said, but not where.<br>
+Describe the passage in your own words; Passage finds it in your PDFs, scans, highlights and notes,<br>
+opens the page and copies the quote with its citation. Everything runs on your Mac.
+</p>
+
+<p align="center">
+  <a href="https://github.com/framewright-hub/passage/releases/latest"><b>Download the latest release</b></a>
+  · <a href="docs/INSTALL.md">Installation guide</a>
+  · <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+<p align="center">
+  <a href="docs/media/passage-tutorial.mp4"><img src="docs/media/tutorial-poster.jpg" width="760" alt="Passage tutorial: search by meaning with the page opened on the passage"></a><br>
+  <sub>A 90 second tutorial: <a href="docs/media/passage-tutorial.mp4">watch the film</a> (English, with captions).</sub>
+</p>
+
+## What it does
+
+| | |
+|---|---|
+| **Search by meaning** | Type what you remember. Search combines exact words with a language model that runs on your Mac, so a paraphrase finds the passage even when none of your words are in it. |
+| **The page, not just the file** | The PDF opens on the right page with the passage marked. Scanned pages are read with the text recognition built into macOS. |
+| **Quote with citation** | One click copies the quote with an APA 7 in-text citation, for example (Smith & Lee, 2021, p. 5). Narrative form, Pandoc and LaTeX keys are there too. Quotes of 40 words or more become block quotes. |
+| **Quick search** | Control + Option + Space opens a small search panel on top of Word or any other app. Enter copies the quote. |
+| **Your sources** | A Zotero library (read only), a folder of PDFs with an optional BibTeX file, and notes in Word, RTF, OpenDocument, text or Markdown. |
+| **Highlights** | Highlights and comments from your PDFs and from Zotero in one list. |
+| **Drafts** | Write a paper with citations from your library, as plain Markdown with an Insert menu or in a visual editor with blocks you can drag. Export an APA 7 student paper as PDF or Word, with the reference list built for you, including 2020a and 2020b. |
+| **Check before handing in** | Finds citations that are not in your library, incomplete references, quotes that differ from the source and wrong page numbers. |
+| **Dashboard** | Drafts with progress and deadlines, the reading plan, which papers your drafts rely on and which you have not used yet. |
+| **Reading list and literature matrix** | A status and a due date per paper, with a reminder on the day. Sample, method and findings side by side, with CSV export. |
+| **AI helper (optional, off by default)** | Answers questions only from your own passages and shows the source of each statement. It can run on your Mac, use a ChatGPT or Claude plan you already have, or an API key. |
+| **Claude and ChatGPT** | A local MCP server lets Claude Desktop, the ChatGPT desktop app and Codex search your library and quote it with page numbers. |
+| **Sample library** | Ten made-up papers, notes, two drafts and a reading plan, with seven things to try. One click adds it, one click removes all of it. |
+
+No account, no subscription, no upload of your papers.
+
+## Screenshots
+
+![Dashboard with the sample library](docs/screenshots/dashboard.png)
+
+![Search by meaning: the page opens with the passage marked](docs/screenshots/search.png)
+
+![Quick search panel](docs/screenshots/panel.png)
+
+![Drafts, text editor with the APA preview](docs/screenshots/draft-text.png)
+
+![Drafts, visual editor with paper details and blocks](docs/screenshots/draft-visual.png)
+
+![Highlights and comments](docs/screenshots/highlights.png)
+
+![Reading list](docs/screenshots/reading.png)
+
+![Literature matrix](docs/screenshots/matrix.png)
+
+![Settings](docs/screenshots/settings.png)
+
+## Requirements
+
+- A Mac with Apple Silicon.
+- macOS 14 or later.
+- About 140 MB of disk space; the search model is inside the app.
+
+Passage is developed and used on macOS 27. Older systems down to macOS 14 are supported by the code but have not been tested yet. Reports are welcome.
+
+## Install
+
+1. Download `Passage-<version>.zip` from the [latest release](https://github.com/framewright-hub/passage/releases/latest).
+2. Unzip it and move **Passage.app** to **Applications**.
+3. Open it. The first time, macOS stops the app because it is not notarised by Apple:
+   open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Passage, then confirm.
+4. The setup guide opens. To look around first, choose the sample library.
+
+Prefer the terminal? This removes the download flag so the app opens straight away:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Passage.app
+```
+
+The [installation guide](docs/INSTALL.md) covers the first steps, permissions, updating, uninstalling and troubleshooting.
+
+## Privacy
+
+- Your papers, notes, drafts and the search index stay on your Mac. Search and text recognition run on the device.
+- Network requests happen in two cases only. Updates: once a day, and when you press Check Now, the app reads the list of releases on GitHub, and it downloads a release when you choose to install it. The AI helper: only if you switch it on and pick a method that is not on your Mac; then your question and the passages found for it go to the provider you chose.
+- No analytics, no account, no telemetry.
+- One optional permission, **Accessibility**, is asked for only if you switch on automatic paste.
+
+## Using it
+
+- **Main window**: Search, Dashboard, your library, highlights, reading list, matrix, drafts and settings in the sidebar. Command + F jumps to search from anywhere.
+- **Quick search**: Control + Option + Space, or the icon in the menu bar.
+
+| Keys | Action |
+|---|---|
+| Return | Copy the quote with its citation |
+| Command + Return | Copy the citation only |
+| Option + Return | Copy in narrative form, for example Smith and Lee (2021, p. 5) |
+| Command + O | Show the passage in the main window |
+| Esc | Close the panel |
+
+- **Drafts**: citations use the Pandoc form, so the same file works with Pandoc, Quarto or Zettlr: `[@key, p. 5]`, `[@a; @b]`, `@key [p. 5]`. Drafts are Markdown files in a folder you can open with any editor.
+
+Command line (the same binary as the app):
+
+```text
+Passage index [--pdfs DIR] [--zotero DIR] [--notes DIR]
+Passage search "QUERY" [--mode hybrid|vector|keyword] [-k 5] [--format apa|apa-narrative|pandoc|latex] [--copy] [--json]
+Passage check draft.md --db index.sqlite [--bib refs.bib]
+Passage render draft.md out.pdf --db index.sqlite
+Passage stats
+```
+
+Run it as `/Applications/Passage.app/Contents/MacOS/Passage`.
+
+## Build from source
+
+Command Line Tools are enough, Xcode is not required.
+
+```bash
+git clone https://github.com/framewright-hub/passage.git
+```
+
+```bash
+cd passage && ./scripts/fetch-model.sh
+```
+
+```bash
+./scripts/build-app.sh --install
+```
+
+`fetch-model.sh` downloads the search model once (about 127 MB). `build-app.sh` builds `build/Passage.app`; with `--install` it copies the app to `/Applications` and launches it. `scripts/release.sh` packs a release zip with its checksum.
+
+A build without a signing identity is ad hoc signed, and macOS then treats every rebuild as a new app, so the Accessibility permission has to be granted again each time. Run `./scripts/setup-signing.sh` once to create a local self signed identity in its own keychain; your builds keep the permission after that.
+
+## Known limitations
+
+- Apple Silicon only.
+- The app is not notarised by Apple, hence the extra step on first launch.
+- The search model is trained on English. Other languages are found by exact words, but search by meaning is weak for them.
+- Citations and reference lists follow APA 7. Passage does not know the formatting rules of your university; check the exported paper against your department's template.
+- Zotero support reads the library as it is on disk. It was built against the Zotero file format and tested with small libraries, not yet with a large one.
+- Scans in two columns have not been tested.
+- The AI helper is optional and newer than the rest of the app; its methods (on this Mac, a ChatGPT or Claude plan, API keys) have had less testing.
+- The interface is in English.
+
+## Licence
+
+Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The search model is BAAI/bge-small-en-v1.5 under the MIT License. The sample library is fictional.

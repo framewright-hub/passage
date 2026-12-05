@@ -1,0 +1,9 @@
+{
+  "ortega2023confidence": {"status": "done", "sample": "412 witnesses in real lineups, three police departments", "method": "Field study, double-blind lineups, confidence rated 0 to 100 before feedback", "findings": "High initial confidence correct in 91 percent of cases, low confidence in 54 percent; no relation when the officer knew the suspect"},
+  "ortega2023lineup": {"status": "reading", "dueInDays": 2, "sample": "596 real lineups, three departments", "method": "Sequential or simultaneous procedure assigned by case number", "findings": ""},
+  "nakamura2020interrogation": {"status": "done", "sample": "", "method": "", "findings": ""},
+  "chen2019instructions": {"status": "toRead", "dueInDays": 5},
+  "mbeki2022juvenile": {"status": "toRead", "dueInDays": -1},
+  "rossi2021bias": {"status": "toRead", "dueInDays": 9},
+  "kowalczyk2020alibi": {"status": "reading", "sample": "264 adults; 58 police investigators", "method": "Written alibi for an ordinary afternoon, two days to find evidence, believability ratings", "findings": "36 percent of first accounts wrong; 14 percent had physical evidence; changed alibis judged less believable"}
+}

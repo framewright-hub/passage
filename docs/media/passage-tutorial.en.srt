@@ -1,0 +1,51 @@
+1
+00:00:00,450 --> 00:00:06,160
+You remember what a paper said, but not where. Passage finds the passage and cites it, right on your Mac.
+
+2
+00:00:07,360 --> 00:00:14,510
+Start on the Dashboard. No papers at hand? The sample library gives you ten made-up papers and seven things to try.
+
+3
+00:00:15,710 --> 00:00:22,180
+Type what you remember, in your own words. Passage searches by meaning and opens the page with the passage marked.
+
+4
+00:00:23,380 --> 00:00:27,960
+One click copies the quote with its APA 7 citation, ready to paste.
+
+5
+00:00:29,160 --> 00:00:35,610
+While writing in Word, press Control, Option, Space. Quick search opens on top, and Enter copies the quote.
+
+6
+00:00:36,810 --> 00:00:40,570
+Highlights and comments from your PDFs are collected in one list.
+
+7
+00:00:41,770 --> 00:00:45,050
+Plan your reading with a status and a due date for each paper.
+
+8
+00:00:46,250 --> 00:00:51,380
+Compare papers side by side in the literature matrix: sample, method and findings.
+
+9
+00:00:52,580 --> 00:00:59,180
+Write your paper in Drafts. Use plain text with the Insert menu for title, author, headings and citations.
+
+10
+00:01:00,380 --> 00:01:04,910
+Or switch to Visual: fill in the paper details and drag blocks into place.
+
+11
+00:01:06,110 --> 00:01:13,740
+Check finds changed quotes, wrong pages and missing sources. Export gives an APA 7 PDF or a Word file.
+
+12
+00:01:14,940 --> 00:01:21,380
+In Settings, add your Zotero library, a folder of PDFs, or your notes. Everything stays on your Mac.
+
+13
+00:01:22,580 --> 00:01:26,450
+Passage: Find and Cite. Free and open source, by Framewright.

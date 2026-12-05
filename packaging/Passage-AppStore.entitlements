@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Mac App Store: the App Sandbox is required (guideline 2.4.5) -->
+  <key>com.apple.security.app-sandbox</key><true/>
+  <!-- folders and files the user picks in an open panel (PDFs, Zotero, notes, .bib, drafts) -->
+  <key>com.apple.security.files.user-selected.read-write</key><true/>
+  <!-- access to those choices again after a restart -->
+  <key>com.apple.security.files.bookmarks.app-scope</key><true/>
+  <!-- the optional AI helper (Anthropic or OpenAI API) -->
+  <key>com.apple.security.network.client</key><true/>
+</dict>
+</plist>

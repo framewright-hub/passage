@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.2.0
+
+- Ask Your Library: answers from your own passages, with numbered sources, through Claude Code, Codex, or an Anthropic or OpenAI API key. Off by default.
+- Drafts: Markdown editor with citations from your library, live preview, APA 7 PDF and Word export.
+- Full APA 7 reference entries from Zotero and BibTeX, with 2020a and 2020b for same author, same year.
+- Check before handing in: unknown keys, incomplete references, quotes compared word for word with the PDF, page numbers.
+- Reading List with due dates and reminders; Literature Matrix (sample, method, findings) with optional AI fill and CSV export.
+- Word goal and deadline in each draft.
+- Settings at the bottom of the sidebar; updates checked, installed and relaunched from the app.
+- Dashboard: drafts with progress and deadlines, reading plan, which papers your drafts rely on, matrix coverage, recent highlights and copies.
+- Drafts: Undo and Redo buttons for both editors, Save (Command-S) and Revert to Last Save.
+- Sample library grown to ten papers, four notes, two drafts (one with three planted mistakes for Check), a reading plan and matrix rows, with seven things to try on the Dashboard. Removing it removes all of it.
+- Drafts have two editors: Text (Markdown with an Insert menu for paper details, headings, lists, quotes and citations) and Visual (paper details as a form, blocks you can drag into place).
+- Settings open as tiles, each showing what is set now; every page uses cards for its choices (Command-[ goes back).
+
+## 0.1.0
+
+- Search by meaning in PDFs, scans, highlights and Word notes; copy with an APA 7 citation; quick panel on Control-Option-Space.

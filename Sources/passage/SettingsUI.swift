@@ -1,0 +1,583 @@
+import SwiftUI
+import AppKit
+
+// MARK: - Shared pieces
+
+/// A card in the style of the AI helper: icon, title, short explanation, optional controls.
+/// With an action the whole card is a choice and shows as selected; without one it is a panel with its own buttons.
+struct OptionCard<Accessory: View>: View {
+    let icon: String
+    let title: String
+    var subtitle: String = ""
+    var selected = false
+    var done = false
+    var minHeight: CGFloat = 96
+    var action: (() -> Void)? = nil
+    @ViewBuilder var accessory: () -> Accessory
+
+    @ViewBuilder var body: some View {
+        let look = Appearance.shared
+        let card = VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: icon).font(.title3).foregroundStyle(selected ? look.accent : .secondary)
+                Spacer()
+                if done { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+            }
+            Text(title).font(.callout.weight(.semibold)).multilineTextAlignment(.leading)
+            if !subtitle.isEmpty {
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            accessory()
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(selected ? look.accent.opacity(0.12) : Color.secondary.opacity(0.07)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? look.accent : Color.secondary.opacity(0.2), lineWidth: selected ? 2 : 1))
+
+        if let action {
+            Button(action: action) { card.contentShape(Rectangle()) }.buttonStyle(.plain)
+        } else {
+            card
+        }
+    }
+}
+
+extension OptionCard where Accessory == EmptyView {
+    init(icon: String, title: String, subtitle: String = "", selected: Bool = false, done: Bool = false,
+         minHeight: CGFloat = 96, action: (() -> Void)? = nil) {
+        self.init(icon: icon, title: title, subtitle: subtitle, selected: selected, done: done,
+                  minHeight: minHeight, action: action, accessory: { EmptyView() })
+    }
+}
+
+/// The coloured square used for a settings category, as in System Settings.
+struct CategoryIcon: View {
+    let category: SettingsCategory
+    var size: CGFloat = 34
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.24)
+            .fill(category.color.gradient)
+            .frame(width: size, height: size)
+            .overlay(Image(systemName: category.icon).font(.system(size: size * 0.48, weight: .medium)).foregroundStyle(.white))
+    }
+}
+
+struct PressScale: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.spring(response: 0.2, dampingFraction: 1), value: configuration.isPressed)
+    }
+}
+
+struct KeyCap: View {
+    let symbol: String
+    let name: String
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(symbol).font(.system(size: 20, weight: .medium))
+            Text(name).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(minWidth: 64, minHeight: 52)
+        .padding(.horizontal, 6)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.35)))
+        .shadow(color: .black.opacity(0.12), radius: 0, y: 1.5)
+    }
+}
+
+// MARK: - Category facts
+
+extension SettingsCategory {
+    var subtitle: String {
+        switch self {
+        case .library: return "Zotero, PDFs, notes and the drafts folder."
+        case .citations: return "Citation style and what happens after copying."
+        case .ai: return "Optional helper on your Mac, your plan or a key."
+        case .appearance: return "Style, reading surface, text size."
+        case .quickSearch: return "Search over the app you are writing in."
+        case .index: return "What Passage has read, and where it keeps it."
+        case .updates: return "New versions of Passage."
+        case .about: return "Version, privacy and who made it."
+        }
+    }
+    var color: Color {
+        switch self {
+        case .library: return .blue
+        case .citations: return .orange
+        case .ai: return .purple
+        case .appearance: return .indigo
+        case .quickSearch: return .gray
+        case .index: return .teal
+        case .updates: return .green
+        case .about: return Color(white: 0.45)
+        }
+    }
+}
+
+// MARK: - Root
+
+struct SettingsRoot: View {
+    @ObservedObject var lib: Library
+    @ObservedObject var model: MainModel
+    var body: some View {
+        Group {
+            if let c = model.settingsCategory {
+                SettingsPage(lib: lib, model: model, category: c).id(c)
+            } else {
+                SettingsHome(lib: lib, model: model)
+            }
+        }
+        .navigationTitle(model.settingsCategory?.title ?? "Settings")
+    }
+}
+
+struct SettingsHome: View {
+    @ObservedObject var lib: Library
+    @ObservedObject var model: MainModel
+    @ObservedObject var ai = Assistant.shared
+    @ObservedObject var look = Appearance.shared
+    @ObservedObject var updater = Updater.shared
+
+    enum State { case ok, attention, neutral, new }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Choose a tile to change it. Everything here is stored on this Mac.")
+                    .font(.callout).foregroundStyle(.secondary)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 360), spacing: 14)], alignment: .leading, spacing: 14) {
+                    ForEach(SettingsCategory.shown) { tile($0) }
+                }
+            }
+            .padding(28)
+            .frame(maxWidth: 1180, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    func tile(_ c: SettingsCategory) -> some View {
+        let s = status(c)
+        return Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 1)) { model.settingsCategory = c }
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top) {
+                    CategoryIcon(category: c, size: 36)
+                    Spacer()
+                    badge(s.1)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(c.title).font(.headline)
+                    Text(c.subtitle).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Divider()
+                HStack(spacing: 6) {
+                    Text(s.0).font(.callout).lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 168, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.secondary.opacity(0.07)))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.secondary.opacity(0.2)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale())
+        .help("Open \(c.title)")
+    }
+
+    @ViewBuilder func badge(_ s: State) -> some View {
+        switch s {
+        case .ok: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help("Set up")
+        case .attention: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).help("Needs attention")
+        case .new:
+            Text("New").font(.caption.weight(.semibold)).padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Capsule().fill(look.accent)).foregroundStyle(.white)
+        case .neutral: EmptyView()
+        }
+    }
+
+    /// The line at the bottom of each tile: what is set now.
+    func status(_ c: SettingsCategory) -> (String, State) {
+        switch c {
+        case .library:
+            var parts: [String] = []
+            if lib.zoteroDir != nil { parts.append("Zotero") }
+            if lib.pdfFolder != nil { parts.append(SampleLibrary.isInstalled ? "Sample library" : "PDF folder") }
+            if lib.notesFolder != nil { parts.append("notes") }
+            if lib.bibFile != nil { parts.append("BibTeX") }
+            if parts.isEmpty { return ("Nothing added yet", .attention) }
+            let list = parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts.last!
+            return (list.prefix(1).uppercased() + list.dropFirst(), .ok)
+        case .citations:
+            return (lib.format == "pandoc" ? "Pandoc" : lib.format == "latex" ? "LaTeX" : "APA 7", .neutral)
+        case .ai:
+            if ai.provider == .off { return ("Off", .neutral) }
+            let ok = ai.ready[ai.provider]?.ok
+            return (ai.provider.label + (ok == true ? ", ready" : ""), ok == false ? .attention : ok == true ? .ok : .neutral)
+        case .appearance:
+            return ("\(look.palette.name), \(Int(look.textSize)) pt", .neutral)
+        case .quickSearch:
+            return ("Control-Option-Space", .neutral)
+        case .index:
+            if lib.indexing { return ("Reading \(lib.progressDone) of \(lib.progressTotal)", .neutral) }
+            return ("\(lib.docs.count) documents, \(lib.passageCount.formatted()) passages", lib.problem == nil ? .neutral : .attention)
+        case .updates:
+            if let v = updater.available { return ("Passage \(v) is available", .new) }
+            return (updater.autoCheck ? "Checked once a day" : "Checked when you ask", .neutral)
+        case .about:
+            return ("Version \(appVersion)", .neutral)
+        }
+    }
+}
+
+// MARK: - One category
+
+struct SettingsPage: View {
+    @ObservedObject var lib: Library
+    @ObservedObject var model: MainModel
+    let category: SettingsCategory
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 1)) { model.settingsCategory = nil }
+                } label: {
+                    Label("All Settings", systemImage: "chevron.left").font(.callout)
+                }
+                .buttonStyle(.borderless)
+                .keyboardShortcut("[", modifiers: .command)
+                .help("Back to all settings (Command-[)")
+                HStack(spacing: 14) {
+                    CategoryIcon(category: category, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(category.title).font(.title2.weight(.semibold))
+                        Text(category.subtitle).font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 4)
+            .frame(maxWidth: 780, alignment: .leading)
+            .frame(maxWidth: .infinity)
+
+            Form { content }
+                .formStyle(.grouped)
+                .frame(maxWidth: 780)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder var content: some View {
+        switch category {
+        case .library: LibrarySettings(lib: lib)
+        case .citations: CitationSettings(lib: lib)
+        case .ai:
+            AISettingsSection(ai: Assistant.shared)
+            #if !APPSTORE
+            MCPSettingsSection()
+            #endif
+        case .appearance: AppearanceSettings()
+        case .quickSearch: QuickSearchSettings()
+        case .index: IndexSettings(lib: lib)
+        case .updates:
+            #if !APPSTORE
+            UpdatesPane()
+            #else
+            EmptyView()
+            #endif
+        case .about: AboutSettings()
+        }
+    }
+}
+
+// MARK: - Library
+
+struct LibrarySettings: View {
+    @ObservedObject var lib: Library
+    @ObservedObject var drafts = Drafts.shared
+
+    var body: some View {
+        SwiftUI.Section("Where your reading is") {
+            Text("Add what you have. Passage reads it on this Mac and keeps your files as they are.")
+                .font(.caption).foregroundStyle(.secondary)
+            VStack(spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
+                    source("Zotero library", "Papers, highlights and reference details.", lib.zoteroDir, "books.vertical",
+                           choose: lib.chooseZotero) { lib.zoteroDir = nil; lib.startIndexing() }
+                    source("PDF folder", "Any folder of PDFs, scans included.", lib.pdfFolder, "doc.richtext",
+                           choose: lib.choosePDFFolder) { lib.pdfFolder = nil; lib.startIndexing() }
+                }
+                HStack(alignment: .top, spacing: 10) {
+                    source("Notes folder", "Word, RTF, OpenDocument, Markdown or text.", lib.notesFolder, "note.text",
+                           choose: lib.chooseNotes) { lib.notesFolder = nil; lib.startIndexing() }
+                    source("BibTeX file", "Full reference details for APA.", lib.bibFile, "text.book.closed",
+                           choose: lib.chooseBibFile) { lib.bibFile = nil }
+                }
+            }
+            LabeledContent("Works with full reference data", value: "\(lib.refs.values.filter { $0.source != "index" }.count)")
+            Text("Scanned PDFs are read with text recognition on this Mac. Initials, journal, volume, pages and DOI come from Zotero, the BibTeX file and any .bib file in the PDF folder.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        SwiftUI.Section("Writing") {
+            HStack(alignment: .top, spacing: 10) {
+                source("Drafts folder", "Where your Markdown drafts are saved.", drafts.folder.path, "square.and.pencil",
+                       removeTitle: "Reset", choose: { drafts.chooseFolder() }) { drafts.resetFolder() }
+                OptionCard(icon: "graduationcap", title: "Sample library",
+                           subtitle: "Ten made-up papers with notes, highlights, two drafts and a reading plan. The Dashboard shows seven things to try. Removing it removes all of it.",
+                           done: SampleLibrary.isInstalled, minHeight: 128) {
+                    HStack {
+                        if SampleLibrary.isInstalled {
+                            Button("Remove Sample Library") { SampleLibrary.remove(lib: lib) }
+                        } else {
+                            Button("Try Sample Library") { SampleLibrary.install(lib: lib) }
+                        }
+                    }
+                    .controlSize(.small).padding(.top, 2)
+                }
+            }
+        }
+    }
+
+    func source(_ title: String, _ subtitle: String, _ value: String?, _ icon: String, removeTitle: String = "Remove",
+                choose: @escaping () -> Void, remove: @escaping () -> Void) -> some View {
+        OptionCard(icon: icon, title: title, subtitle: subtitle, done: value != nil, minHeight: 128) {
+            Text(value.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "Not set")
+                .font(.caption).foregroundStyle(value == nil ? .secondary : .primary)
+                .lineLimit(1).truncationMode(.middle).help(value ?? "")
+            HStack(spacing: 6) {
+                Button(value == nil ? "Choose…" : "Change…", action: choose)
+                if value != nil { Button(removeTitle, role: .destructive, action: remove) }
+            }
+            .controlSize(.small).padding(.top, 2)
+        }
+    }
+}
+
+// MARK: - Citations
+
+struct CitationSettings: View {
+    @ObservedObject var lib: Library
+
+    var body: some View {
+        SwiftUI.Section("Citation style") {
+            Text("Used when you copy a quote, in drafts and in the reference list.").font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 10) {
+                style("apa", "APA 7", "Psychology and most social sciences.", "(Smith & Lee, 2021, p. 5)", "text.quote")
+                style("pandoc", "Pandoc", "Markdown drafts with Zotero or Pandoc.", "[@smith2021, p. 5]", "chevron.left.forwardslash.chevron.right")
+                style("latex", "LaTeX", "LaTeX and Overleaf.", "\\cite[p.~5]{smith2021}", "function")
+            }
+        }
+        #if !APPSTORE
+        SwiftUI.Section("After copying") {
+            HStack(alignment: .top, spacing: 10) {
+                OptionCard(icon: "doc.on.clipboard", title: "Copy only",
+                           subtitle: "You press Command-V where you want the quote.",
+                           selected: !lib.autoPaste, minHeight: 84) { lib.autoPaste = false }
+                OptionCard(icon: "text.insert", title: "Copy and paste",
+                           subtitle: "Passage pastes into the app you were writing in.",
+                           selected: lib.autoPaste, minHeight: 84) {
+                    lib.autoPaste = true
+                    lib.requestAccessibilityIfNeeded()
+                }
+            }
+            Text("Pasting for you needs Accessibility access in System Settings. Without it, press Command-V yourself.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        #endif
+    }
+
+    func style(_ tag: String, _ title: String, _ subtitle: String, _ sample: String, _ icon: String) -> some View {
+        OptionCard(icon: icon, title: title, subtitle: subtitle, selected: lib.format == tag, minHeight: 124,
+                   action: { lib.format = tag }) {
+            Text(sample).font(.system(.caption, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, 6).padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: 5).fill(Color.secondary.opacity(0.1)))
+                .padding(.top, 2)
+        }
+    }
+}
+
+// MARK: - Quick search
+
+struct QuickSearchSettings: View {
+    var body: some View {
+        SwiftUI.Section("Shortcut") {
+            HStack(spacing: 10) {
+                KeyCap(symbol: "\u{2303}", name: "Control")
+                Text("+").foregroundStyle(.secondary)
+                KeyCap(symbol: "\u{2325}", name: "Option")
+                Text("+").foregroundStyle(.secondary)
+                KeyCap(symbol: "\u{2423}", name: "Space")
+                Spacer()
+                Button("Open Quick Search") { AppController.shared?.showPanel() }
+            }
+            .padding(.vertical, 4)
+            Text("Works from any app, also when the Passage window is closed.").font(.caption).foregroundStyle(.secondary)
+        }
+        SwiftUI.Section("How it works") {
+            HStack(alignment: .top, spacing: 10) {
+                OptionCard(icon: "1.circle", title: "Press the shortcut", subtitle: "A small search panel opens over the app you are writing in.", minHeight: 96)
+                OptionCard(icon: "2.circle", title: "Type what you remember", subtitle: "A few words are enough. Use the arrow keys to pick a passage.", minHeight: 96)
+                OptionCard(icon: "3.circle", title: "Press Return", subtitle: "The quote is copied with its page and citation.", minHeight: 96)
+            }
+        }
+    }
+}
+
+// MARK: - Index
+
+struct IndexSettings: View {
+    @ObservedObject var lib: Library
+
+    var body: some View {
+        SwiftUI.Section("What Passage has read") {
+            HStack(alignment: .top, spacing: 10) {
+                stat("doc.on.doc", "Documents", lib.docs.count.formatted())
+                stat("text.alignleft", "Passages", lib.passageCount.formatted())
+                stat("highlighter", "Highlights", lib.annotations.count.formatted())
+            }
+            if lib.indexing {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(lib.progressTotal > 0 ? "Reading \(lib.progressDone) of \(lib.progressTotal)" : "Checking library…").font(.callout)
+                }
+            }
+            if let p = lib.problem { Label(p, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout) }
+            LabeledContent("Stored at") {
+                HStack(spacing: 8) {
+                    Text((lib.indexPath as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+                        .foregroundStyle(.secondary)
+                    Button("Show in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: lib.indexPath)])
+                    }
+                    .controlSize(.small)
+                }
+            }
+        }
+        SwiftUI.Section("Keep it current") {
+            HStack(alignment: .top, spacing: 10) {
+                OptionCard(icon: "arrow.clockwise", title: "Update now",
+                           subtitle: "Reads files that are new or changed since the last time.", minHeight: 116) {
+                    Button("Update Now") { lib.startIndexing() }.disabled(lib.indexing).controlSize(.small).padding(.top, 2)
+                }
+                OptionCard(icon: "arrow.triangle.2.circlepath", title: "Rebuild the index",
+                           subtitle: "Reads every document again. Your files are not changed.", minHeight: 116) {
+                    Button("Rebuild Index") { lib.rebuildIndex() }.disabled(lib.indexing).controlSize(.small).padding(.top, 2)
+                }
+            }
+        }
+    }
+
+    func stat(_ icon: String, _ title: String, _ value: String) -> some View {
+        OptionCard(icon: icon, title: title, minHeight: 84) {
+            Text(value).font(.title2.weight(.semibold)).monospacedDigit()
+        }
+    }
+}
+
+// MARK: - Updates
+
+#if !APPSTORE
+struct UpdatesPane: View {
+    @ObservedObject var updater = Updater.shared
+
+    var stageText: String? {
+        switch updater.stage {
+        case .idle: return nil
+        case .downloading: return "Downloading the update…"
+        case .verifying: return "Checking the checksum and signature…"
+        case .installing: return "Installing. Passage will restart in a moment."
+        case .failed(let reason): return reason
+        }
+    }
+    var failed: Bool { if case .failed = updater.stage { return true } else { return false } }
+
+    var body: some View {
+        SwiftUI.Section("This Mac") {
+            HStack(alignment: .center, spacing: 14) {
+                Image(systemName: updater.available == nil ? "checkmark.seal.fill" : "arrow.down.circle.fill")
+                    .font(.system(size: 30))
+                    .foregroundStyle(updater.available == nil ? Color.green : Appearance.shared.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(updater.available.map { "Passage \($0) is available" } ?? "Passage \(appVersion)").font(.headline)
+                    Text(updater.status ?? updater.lastCheck.map { "Last checked \($0.formatted(date: .abbreviated, time: .shortened))" }
+                         ?? "Updates are published as GitHub releases.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if updater.checking { ProgressView().controlSize(.small) }
+                Button("Check Now") { updater.check(manual: true) }.disabled(updater.checking || updater.busy)
+            }
+            .padding(.vertical, 4)
+        }
+        if let r = updater.release, updater.available != nil {
+            SwiftUI.Section("What is new in \(r.version)") {
+                ScrollView { ReleaseNotes(text: r.notes) }.frame(maxHeight: 180)
+                if let stageText {
+                    HStack(spacing: 6) {
+                        if updater.busy { ProgressView().controlSize(.small) } else { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
+                        Text(stageText).font(.caption)
+                    }
+                } else {
+                    Text("Passage downloads the update, checks its checksum and signature, then restarts. Your library, drafts and settings are kept.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                HStack {
+                    Button("Release Page") { updater.openReleasePage() }
+                    Spacer()
+                    Button(failed ? "Try Again" : "Install and Relaunch") { updater.installAndRelaunch() }
+                        .buttonStyle(.borderedProminent).disabled(updater.busy)
+                }
+            }
+        }
+        SwiftUI.Section("Checking") {
+            HStack(alignment: .top, spacing: 10) {
+                OptionCard(icon: "calendar", title: "Once a day", subtitle: "Passage looks for a new version and tells you. Nothing installs without your click.",
+                           selected: updater.autoCheck, minHeight: 96) { updater.autoCheck = true }
+                OptionCard(icon: "hand.tap", title: "Only when I ask", subtitle: "No checks until you press Check Now.",
+                           selected: !updater.autoCheck, minHeight: 96) { updater.autoCheck = false }
+            }
+        }
+    }
+}
+#endif
+
+// MARK: - About
+
+struct AboutSettings: View {
+    var body: some View {
+        SwiftUI.Section {
+            HStack(spacing: 16) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Passage: Find and Cite").font(.title3.weight(.semibold))
+                    Text("Version \(appVersion)").foregroundStyle(.secondary)
+                    Text("Made by Framewright").foregroundStyle(.secondary)
+                }
+                Spacer()
+                #if !APPSTORE
+                Button("Release Page") { Updater.shared.openReleasePage() }
+                #endif
+            }
+            .padding(.vertical, 6)
+        }
+        SwiftUI.Section("Privacy") {
+            HStack(alignment: .top, spacing: 10) {
+                OptionCard(icon: "internaldrive", title: "Your library stays here",
+                           subtitle: "The index, drafts, notes and settings are kept on this Mac.", minHeight: 104)
+                OptionCard(icon: "sparkles", title: "AI only when you turn it on",
+                           subtitle: "Then only your question and the passages found for it are sent.", minHeight: 104)
+                #if !APPSTORE
+                OptionCard(icon: "arrow.down.circle", title: "Update checks",
+                           subtitle: "Only read the list of Passage releases on GitHub, once a day or when you ask.", minHeight: 104)
+                #endif
+            }
+        }
+    }
+}

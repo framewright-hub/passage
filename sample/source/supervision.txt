@@ -1,0 +1,5 @@
+Supervision meeting with Dr. Example, sample notes for Passage.
+
+Risk assessment: present risk as conditional on circumstances and treatment, not as a trait. The inpatient follow-up study had an AUC of 0.74 for final ratings; mention that most high-risk patients were not violent.
+
+Malingering: never rely on one validity test; describe base rates and the chance of real illness.

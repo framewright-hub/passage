@@ -1,0 +1,9 @@
+.build/
+.build-appstore/
+build/
+dist/
+models/
+.venv/
+.DS_Store
+*.xcodeproj
+.swiftpm/

@@ -1,0 +1,108 @@
+#!/bin/zsh
+# Builds build/Passage.app: the menu bar app with the bge-small model inside.
+# The same binary still works as the command line tool: build/Passage.app/Contents/MacOS/Passage search "..."
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+MODEL=models/bge-small-en-v1.5
+if [[ ! -f $MODEL/weights.bin ]]; then
+  echo "Missing $MODEL/weights.bin. Run ./scripts/fetch-model.sh first (downloads the search model, about 127 MB)." >&2
+  exit 1
+fi
+
+# --appstore: the Mac App Store variant (App Sandbox, no self-updater, no command line AI tools, no auto-paste).
+# It is signed ad hoc with the sandbox entitlements so the sandbox can be tested on this Mac; a real
+# submission is signed and packed by scripts/package-appstore.sh once an Apple Developer account exists.
+FLAVOR=direct
+[[ "${1:-}" == "--appstore" ]] && FLAVOR=appstore
+if [[ $FLAVOR == appstore ]]; then
+  swift build -c release --build-path .build-appstore -Xswiftc -DAPPSTORE 2>&1 | grep -E "error|Build complete" || true
+  BIN=.build-appstore/release/passage
+else
+  swift build -c release 2>&1 | grep -E "error|Build complete" || true
+  BIN=.build/release/passage
+fi
+[[ -x $BIN ]] || { echo "build failed" >&2; exit 1; }
+
+VERSION="$(tr -d ' \n' < VERSION)"
+BUILD="$(date +%Y%m%d%H%M)"
+APP=build/Passage.app
+BUNDLE_ID=cloud.framewright.passage
+if [[ $FLAVOR == appstore ]]; then
+  APP=build/appstore/Passage.app
+  # Local sandbox tests use their own identifier: with the real one, macOS moves the regular app's settings
+  # into the sandbox container on first launch. package-appstore.sh sets PASSAGE_RELEASE_ID=1 for the real one.
+  [[ "${PASSAGE_RELEASE_ID:-}" == "1" ]] || BUNDLE_ID=cloud.framewright.passage.sandboxtest
+fi
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/model"
+cp "$BIN" "$APP/Contents/MacOS/Passage"
+cp packaging/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
+# the fictional sample library, generated from sample/source by the app itself
+rm -rf build/sample && "$BIN" make-sample sample/source build/sample >/dev/null
+cp -R "build/sample/Passage Sample Library" "$APP/Contents/Resources/"
+cp "$MODEL/weights.bin" "$MODEL/weights.json" "$MODEL/tokenizer.json" "$APP/Contents/Resources/model/"
+
+# icons from the chosen brand set (design/brand/set-2)
+BRAND=design/brand/set-2
+cp "$BRAND/menubar-icon.png" "$APP/Contents/Resources/MenuBarIcon.png"
+ICONSET="$(mktemp -d)/Passage.iconset"; mkdir -p "$ICONSET"
+for s in 16 32 128 256 512; do
+  sips -z $s $s "$BRAND/dock-icon-1024.png" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) "$BRAND/dock-icon-1024.png" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Passage.icns"
+
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
+  <key>CFBundleName</key><string>Passage</string>
+  <key>CFBundleDisplayName</key><string>Passage</string>
+  <key>CFBundleExecutable</key><string>Passage</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD</string>
+  <key>CFBundleIconFile</key><string>Passage</string>
+  <key>NSHumanReadableCopyright</key><string>Passage by Framewright.</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
+  <key>ITSAppUsesNonExemptEncryption</key><false/>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
+
+# Sign with the local identity when it has been set up (scripts/setup-signing.sh): every build then has the
+# same identity, so permissions survive rebuilds and the in-app updater accepts the next release.
+# Without it the build is signed ad hoc, and in-app updates refuse to install (nothing is changed).
+if [[ $FLAVOR == appstore ]]; then
+  xattr -cr "$APP"   # App Store Connect rejects files with the quarantine attribute
+  codesign --force --deep --options runtime --entitlements packaging/Passage-AppStore.entitlements --sign - "$APP" >/dev/null
+  echo "Built $APP (App Store variant $VERSION, sandboxed, ad hoc signed for local testing)"
+  exit 0
+fi
+SIGN_KEYCHAIN="$HOME/Library/Keychains/passage-signing.keychain-db"
+SIGN_PW="$HOME/.config/passage/signing-keychain-password"
+if [[ -f "$SIGN_KEYCHAIN" && -f "$SIGN_PW" ]]; then
+  security unlock-keychain -p "$(cat "$SIGN_PW")" "$SIGN_KEYCHAIN"
+  codesign --force --deep --keychain "$SIGN_KEYCHAIN" --sign "Passage Local Signing" "$APP" >/dev/null
+  echo "Signed with Passage Local Signing"
+else
+  codesign --force --deep --sign - "$APP" >/dev/null
+  echo "Signed ad hoc (run scripts/setup-signing.sh once for a stable identity)"
+fi
+echo "Built $APP ($VERSION, build $BUILD, $(du -sh "$APP" | cut -f1))"
+
+# --install: replace /Applications/Passage.app and start it (the MCP entries point there)
+if [[ "${1:-}" == "--install" ]]; then
+  osascript -e 'quit app id "cloud.framewright.passage"' 2>/dev/null || true
+  for i in {1..20}; do pgrep -f "/Applications/Passage.app/Contents/MacOS/Passage$" >/dev/null || break; sleep 0.25; done
+  rm -rf /Applications/Passage.app
+  ditto "$APP" /Applications/Passage.app
+  open /Applications/Passage.app
+  echo "Installed /Applications/Passage.app"
+fi
