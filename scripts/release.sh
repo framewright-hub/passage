@@ -12,7 +12,8 @@ VERSION="$(tr -d ' \n' < VERSION)"
 mkdir -p dist
 ZIP="dist/Passage-$VERSION.zip"
 /bin/rm -f "$ZIP" "$ZIP.sha256"
-ditto -c -k --keepParent build/Passage.app "$ZIP"
+# no resource forks or extended attributes: with them, plain `unzip` adds ._ files and breaks the signature
+ditto -c -k --keepParent --norsrc --noextattr --noqtn build/Passage.app "$ZIP"
 ( cd dist && shasum -a 256 "Passage-$VERSION.zip" > "Passage-$VERSION.zip.sha256" )
 codesign --verify --deep --strict build/Passage.app
 echo "Packed $ZIP"
