@@ -17,10 +17,9 @@ opens the page and copies the quote with its citation. Everything runs on your M
   · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-<p align="center">
-  <a href="docs/media/passage-tutorial.mp4"><img src="docs/media/tutorial-preview.gif" width="760" alt="Passage tutorial: search by meaning with the page opened on the passage"></a><br>
-  <sub>A 90 second tutorial: <a href="docs/media/passage-tutorial.mp4">watch the film</a> (English, with captions).</sub>
-</p>
+<p align="center"><sub>A 90 second tutorial, in English with captions burned in. Press play.</sub></p>
+
+https://github.com/user-attachments/assets/b646c6f3-47f4-4e3e-b840-e30adbd1bdba
 
 ## What it does
 
