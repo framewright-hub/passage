@@ -18,7 +18,7 @@ opens the page and copies the quote with its citation. Everything runs on your M
 </p>
 
 <p align="center">
-  <a href="docs/media/passage-tutorial.mp4"><img src="docs/media/tutorial-poster.jpg" width="760" alt="Passage tutorial: search by meaning with the page opened on the passage"></a><br>
+  <a href="docs/media/passage-tutorial.mp4"><img src="docs/media/tutorial-preview.gif" width="760" alt="Passage tutorial: search by meaning with the page opened on the passage"></a><br>
   <sub>A 90 second tutorial: <a href="docs/media/passage-tutorial.mp4">watch the film</a> (English, with captions).</sub>
 </p>
 
