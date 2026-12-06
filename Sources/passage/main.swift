@@ -181,7 +181,9 @@ do {
         guard args.count >= 2 else { fail("usage: passage render draft.md out.pdf [--db index.sqlite]") }
         let text = try String(contentsOf: expand(args[0]), encoding: .utf8)
         let docs = try Store(path: dbPath).listDocs()
-        let refs = References.load(zotero: zoteroRefOpt.map(expand), bibFiles: bibOpt.map { [expand($0)] } ?? [], docs: docs)
+        // with the details looked up at Crossref that are kept next to this index
+        let refs = Crossref.apply(References.load(zotero: zoteroRefOpt.map(expand), bibFiles: bibOpt.map { [expand($0)] } ?? [], docs: docs),
+                                  supportDir: URL(fileURLWithPath: dbPath).deletingLastPathComponent())
         let out = Manuscript.renderPDF(text, refs: refs)
         try out.data.write(to: expand(args[1]))
         print("wrote \(args[1]) (\(out.data.count) bytes)")
@@ -233,7 +235,9 @@ do {
         let text = try String(contentsOf: expand(args[0]), encoding: .utf8)
         let store = try Store(path: dbPath)
         let docs = try store.listDocs()
-        let refs = References.load(zotero: zoteroRefOpt.map(expand), bibFiles: bibOpt.map { [expand($0)] } ?? [], docs: docs)
+        // with the details looked up at Crossref that are kept next to this index
+        let refs = Crossref.apply(References.load(zotero: zoteroRefOpt.map(expand), bibFiles: bibOpt.map { [expand($0)] } ?? [], docs: docs),
+                                  supportDir: URL(fileURLWithPath: dbPath).deletingLastPathComponent())
         for i in Checker.run(text: text, refs: refs, passagesFor: { key in
             docs.first { $0.citekey == key && !$0.isNote }.flatMap { try? store.passages(docID: $0.id) }
         }) {

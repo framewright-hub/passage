@@ -70,7 +70,7 @@ enum Checker {
             let g = References.gaps(r)
             if !g.isEmpty {
                 items.append(.init(level: .warning, title: "Incomplete reference: \(r.authors.first?.family ?? r.title) (\(r.year ?? "n.d."))",
-                                   detail: "Missing: " + g.joined(separator: ", ") + "."))
+                                   detail: "Missing: " + g.joined(separator: ", ") + ". Find Online on the paper (All Documents) looks the details up at Crossref."))
             }
         }
 

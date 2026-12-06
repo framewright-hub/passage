@@ -177,7 +177,9 @@ final class MCPServer {
         let docs = (try? openStore().listDocs()) ?? []
         let bibs = (d.string(forKey: "bibFile").map { [URL(fileURLWithPath: $0)] } ?? [])
             + References.bibFiles(in: d.string(forKey: "pdfFolder").map { URL(fileURLWithPath: $0) })
-        let r = References.load(zotero: d.string(forKey: "zoteroDir").map { URL(fileURLWithPath: $0) }, bibFiles: bibs, docs: docs)
+        let loaded = References.load(zotero: d.string(forKey: "zoteroDir").map { URL(fileURLWithPath: $0) }, bibFiles: bibs, docs: docs)
+        // details the student looked up at Crossref and confirmed, kept next to the index
+        let r = Crossref.apply(loaded, supportDir: URL(fileURLWithPath: indexPath).deletingLastPathComponent())
         refs = r; return r
     }
 

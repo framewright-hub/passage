@@ -302,6 +302,7 @@ struct LibrarySettings: View {
     @ObservedObject var lib: Library
     @ObservedObject var drafts = Drafts.shared
     @ObservedObject var notes = LiteratureNotes.shared
+    @ObservedObject var lookup = ReferenceLookup.shared
 
     var body: some View {
         SwiftUI.Section("Where your reading is") {
@@ -322,6 +323,16 @@ struct LibrarySettings: View {
                 }
             }
             LabeledContent("Works with full reference data", value: "\(lib.refs.values.filter { $0.source != "index" }.count)")
+            Toggle("Find Online without asking each time (sends only a paper's DOI, or its title, first author and year, to Crossref)", isOn: $lookup.allowed)
+                .font(.caption).toggleStyle(.checkbox)
+            if lookup.count > 0 {
+                HStack {
+                    Text("Details looked up at Crossref for \(lookup.count) \(lookup.count == 1 ? "work" : "works"). They fill empty fields only.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Remove Looked-up Details", role: .destructive) { lookup.removeAll(lib: lib) }.controlSize(.small)
+                }
+            }
             Text("Scanned PDFs are read with text recognition on this Mac. Initials, journal, volume, pages and DOI come from Zotero, the BibTeX file and any .bib file in the PDF folder.")
                 .font(.caption).foregroundStyle(.secondary)
         }

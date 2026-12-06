@@ -113,7 +113,7 @@ final class Library: ObservableObject {
         let docs = (try? store.listDocs()) ?? []
         let ann = (try? store.annotations()) ?? []
         let passages = Int((try? store.counts().chunks) ?? 0)
-        let refs = References.load(zotero: zoteroDir.map { URL(fileURLWithPath: $0) }, bibFiles: bibURLs, docs: docs)
+        let refs = Crossref.apply(References.load(zotero: zoteroDir.map { URL(fileURLWithPath: $0) }, bibFiles: bibURLs, docs: docs), supportDir: supportDir)
         DispatchQueue.main.async {
             self.docs = docs; self.annotations = ann; self.passageCount = passages; self.refs = refs
             self.loaded = true
@@ -137,9 +137,9 @@ final class Library: ObservableObject {
     }
 
     func reloadReferences() {
-        let z = zoteroDir.map { URL(fileURLWithPath: $0) }, bibs = bibURLs, docs = docs
+        let z = zoteroDir.map { URL(fileURLWithPath: $0) }, bibs = bibURLs, docs = docs, support = supportDir
         searchQueue.async {
-            let refs = References.load(zotero: z, bibFiles: bibs, docs: docs)
+            let refs = Crossref.apply(References.load(zotero: z, bibFiles: bibs, docs: docs), supportDir: support)
             DispatchQueue.main.async { self.refs = refs; Drafts.shared.renderNow() }
         }
     }

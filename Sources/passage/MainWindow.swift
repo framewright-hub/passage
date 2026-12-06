@@ -475,7 +475,9 @@ struct DocList: View {
                 }
                 .listStyle(.inset)
                 // a document chosen from outside the list (a passage:// link) is scrolled into view
-                .onAppear { if let id = model.selectedDoc { proxy.scrollTo(id, anchor: .center) } }
+                .onAppear {   // after the first layout, or the list ignores the request
+                    if let id = model.selectedDoc { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { proxy.scrollTo(id, anchor: .center) } }
+                }
                 .onChange(of: model.selectedDoc) { _, id in if let id { withAnimation { proxy.scrollTo(id, anchor: .center) } } }
                 }
             }
@@ -795,6 +797,7 @@ struct DocDetail: View {
                 }
             }
             .padding(16)
+            if !doc.isNote { ReferenceGapBar(lib: lib, model: model, doc: doc) }
             Divider()
             if doc.path.lowercased().hasSuffix(".pdf") {
                 PDFKitView(path: doc.path, pageIndex: model.docPage ?? 0, passage: nil)

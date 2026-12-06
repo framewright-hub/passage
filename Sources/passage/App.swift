@@ -275,6 +275,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
                                 LiteratureNotes.report(o, model: m)
                             }
                         }
+                    case "lookup":   // used for testing: Find Online for PASSAGE_NOTE_KEY; PASSAGE_LOOKUP_KEEP confirms after 8 s
+                        m.section = .all
+                        let key = env["PASSAGE_NOTE_KEY"] ?? ""
+                        m.selectedDoc = self.lib.docs.first { $0.citekey == key }?.id
+                        let lookup = ReferenceLookup.shared
+                        lookup.propose(key, lib: self.lib, model: m)
+                        if env["PASSAGE_LOOKUP_KEEP"] != nil {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                                guard let p = lookup.proposal else { return }
+                                try? lookup.keep(p, lib: self.lib); lookup.proposal = nil
+                                FileHandle.standardError.write("LOOKUP kept \(p.changes.map { $0.0 })\n".data(using: .utf8)!)
+                            }
+                        }
                     case "ask":
                         m.section = .ask
                         if let q = env["PASSAGE_ASK"] { Assistant.shared.ask(q, lib: self.lib) }
