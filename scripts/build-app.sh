@@ -1,6 +1,8 @@
 #!/bin/zsh
-# Builds build/Passage.app: the menu bar app with the bge-small model inside.
-# The same binary still works as the command line tool: build/Passage.app/Contents/MacOS/Passage search "..."
+# Builds build/app.noindex/Passage.app: the menu bar app with the bge-small model inside.
+# The same binary still works as the command line tool: build/app.noindex/Passage.app/Contents/MacOS/Passage search "..."
+# The .noindex folder keeps Spotlight and Launchpad from listing the build next to the installed app,
+# and the build is removed from Launch Services, so passage:// links and the app id open /Applications/Passage.app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -26,15 +28,20 @@ fi
 
 VERSION="$(tr -d ' \n' < VERSION)"
 BUILD="$(date +%Y%m%d%H%M)"
-APP=build/Passage.app
+OUT=build/app.noindex
+APP=$OUT/Passage.app
 BUNDLE_ID=cloud.framewright.passage
 if [[ $FLAVOR == appstore ]]; then
-  APP=build/appstore/Passage.app
+  APP=$OUT/appstore/Passage.app
   # Local sandbox tests use their own identifier: with the real one, macOS moves the regular app's settings
   # into the sandbox container on first launch. package-appstore.sh sets PASSAGE_RELEASE_ID=1 for the real one.
   [[ "${PASSAGE_RELEASE_ID:-}" == "1" ]] || BUNDLE_ID=cloud.framewright.passage.sandboxtest
 fi
 rm -rf "$APP"
+# builds made before the .noindex folder, so they stop showing up as extra copies of the app
+rm -rf build/Passage.app build/appstore/Passage.app
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+unregister() { [[ -x $LSREGISTER ]] && "$LSREGISTER" -u "$APP" 2>/dev/null || true; }
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/model"
 cp "$BIN" "$APP/Contents/MacOS/Passage"
 # debug symbols hold the build machine's paths (home folder, project folders); the app does not need them
@@ -94,6 +101,7 @@ if [[ $FLAVOR == appstore ]]; then
   xattr -cr "$APP"   # App Store Connect rejects files with the quarantine attribute
   codesign --force --deep --options runtime --entitlements packaging/Passage-AppStore.entitlements --sign - "$APP" >/dev/null
   echo "Built $APP (App Store variant $VERSION, sandboxed, ad hoc signed for local testing)"
+  unregister
   exit 0
 fi
 SIGN_KEYCHAIN="$HOME/Library/Keychains/passage-signing.keychain-db"
@@ -107,6 +115,7 @@ else
   echo "Signed ad hoc (run scripts/setup-signing.sh once for a stable identity)"
 fi
 echo "Built $APP ($VERSION, build $BUILD, $(du -sh "$APP" | cut -f1))"
+unregister
 
 # --install: replace /Applications/Passage.app and start it (the MCP entries point there)
 if [[ "${1:-}" == "--install" ]]; then

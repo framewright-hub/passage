@@ -31,13 +31,13 @@ once so the Accessibility permission (used only by automatic paste) survives you
 Useful checks before a pull request:
 
 ```bash
-build/Passage.app/Contents/MacOS/Passage apa-selftest
+build/app.noindex/Passage.app/Contents/MacOS/Passage apa-selftest
 ```
 
 The app can open on a given screen, which helps to show a visual change in a pull request:
 
 ```bash
-PASSAGE_WINDOW_SECTION=dashboard PASSAGE_WINDOW_SIZE=1440x900 build/Passage.app/Contents/MacOS/Passage
+PASSAGE_WINDOW_SECTION=dashboard PASSAGE_WINDOW_SIZE=1440x900 build/app.noindex/Passage.app/Contents/MacOS/Passage
 ```
 
 Other values: `highlights`, `notes`, `reading`, `matrix`, `drafts` (with `PASSAGE_DRAFT_MODE=text` or `visual`),

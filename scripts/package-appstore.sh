@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 : "${APPLE_PROFILE:?set APPLE_PROFILE}" "${APPLE_TEAM_ID:?set APPLE_TEAM_ID}"
 VERSION="$(tr -d ' \n' < VERSION)"
 PASSAGE_RELEASE_ID=1 ./scripts/build-app.sh --appstore
-APP=build/appstore/Passage.app
+APP=build/app.noindex/appstore/Passage.app
 cp "$APPLE_PROFILE" "$APP/Contents/embedded.provisionprofile"
 # the signed entitlements must also name the team and the app id
 ENT="$(mktemp).entitlements"

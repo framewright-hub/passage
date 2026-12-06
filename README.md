@@ -151,7 +151,7 @@ cd passage && ./scripts/fetch-model.sh
 ./scripts/build-app.sh --install
 ```
 
-`fetch-model.sh` downloads the search model once (about 127 MB). `build-app.sh` builds `build/Passage.app`; with `--install` it copies the app to `/Applications` and launches it. `scripts/release.sh` packs a release zip with its checksum.
+`fetch-model.sh` downloads the search model once (about 127 MB). `build-app.sh` builds `build/app.noindex/Passage.app`; with `--install` it copies the app to `/Applications` and launches it. `scripts/release.sh` packs a release zip with its checksum.
 
 A build without a signing identity is ad hoc signed, and macOS then treats every rebuild as a new app, so the Accessibility permission has to be granted again each time. Run `./scripts/setup-signing.sh` once to create a local self signed identity in its own keychain; your builds keep the permission after that.
 

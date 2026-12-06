@@ -13,9 +13,9 @@ mkdir -p dist
 ZIP="dist/Passage-$VERSION.zip"
 /bin/rm -f "$ZIP" "$ZIP.sha256"
 # no resource forks or extended attributes: with them, plain `unzip` adds ._ files and breaks the signature
-ditto -c -k --keepParent --norsrc --noextattr --noqtn build/Passage.app "$ZIP"
+ditto -c -k --keepParent --norsrc --noextattr --noqtn build/app.noindex/Passage.app "$ZIP"
 ( cd dist && shasum -a 256 "Passage-$VERSION.zip" > "Passage-$VERSION.zip.sha256" )
-codesign --verify --deep --strict build/Passage.app
+codesign --verify --deep --strict build/app.noindex/Passage.app
 echo "Packed $ZIP"
 cat "$ZIP.sha256"
 
