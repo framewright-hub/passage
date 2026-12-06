@@ -37,6 +37,8 @@ fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/model"
 cp "$BIN" "$APP/Contents/MacOS/Passage"
+# debug symbols hold the build machine's paths (home folder, project folders); the app does not need them
+strip -S "$APP/Contents/MacOS/Passage"
 cp packaging/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
 # the fictional sample library, generated from sample/source by the app itself
 rm -rf build/sample && "$BIN" make-sample sample/source build/sample >/dev/null

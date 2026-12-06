@@ -150,6 +150,8 @@ enum SampleLibrary {
                                 NSValue(point: CGPoint(x: o.minX, y: o.minY)), NSValue(point: CGPoint(x: o.maxX, y: o.minY))]
                     }
                     a.color = NSColor.systemYellow.withAlphaComponent(0.5)
+                    // without a name PDFKit writes the full name of whoever builds the app into the PDF
+                    a.userName = "Passage sample library"
                     if parts.count > 1 { a.contents = parts[1] }
                     pg.addAnnotation(a)
                 }

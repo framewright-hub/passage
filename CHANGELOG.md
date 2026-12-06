@@ -9,6 +9,7 @@
 - Reminders and Calendar: reading due dates and draft deadlines in a Reminders list (a new list called Passage by default), alerting at 9:00 with a link back to Passage, and draft deadlines as all-day events in a chosen calendar. Ticking a reading reminder off marks the paper as read, and the other way round. Passage changes only items it made, and an item deleted by hand comes back only when its date or title changes. With Reminders on, Passage sends no notification of its own. Remove Everything Passage Added switches both off and deletes what Passage made, ticked-off reminders and an empty Passage list included.
 - Find Online: missing reference details (initials, journal, volume, issue, pages, DOI) looked up at Crossref on request, shown for approval and kept next to the index. They fill empty fields only, in the app, the MCP server and the check and render commands; Zotero and .bib files are never changed. Off until the student agrees; only the DOI, or title, first author and year, is sent.
 - Literature notes for Obsidian: one Markdown note per paper with the reference, links to the page in Passage and Zotero, reading status, matrix row and highlights. Existing notes are kept up to date; the student's own properties and text are never changed, and a file Passage did not write is never overwritten.
+- Builds: the app no longer carries the folder paths of the Mac it was built on, and the highlights in the sample library show "Passage sample library" as their author instead of the name of whoever built the app.
 
 ## 0.2.0
 
