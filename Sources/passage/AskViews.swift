@@ -143,15 +143,30 @@ struct AddToDraftButton: View {
     let hit: Hit
     @ObservedObject var model: MainModel
     var body: some View {
-        if let url = drafts.selected {
-            Menu {
-                Button("Insert Quote with Citation") { drafts.insert(Drafts.quoteMarkdown(hit)); model.show(flash: "Added to \(url.deletingPathExtension().lastPathComponent)") }
-                Button("Insert Citation Only") { drafts.insert(Drafts.citeMarkdown(hit)); model.show(flash: "Added to \(url.deletingPathExtension().lastPathComponent)") }
-            } label: { Label("Add to Draft", systemImage: "text.append") }
-            .fixedSize()
-            .help("Insert into the open draft at the cursor")
-        }
+        Menu {
+            if drafts.items.isEmpty {
+                Button("New Draft with This Quote") {
+                    drafts.newDraft()
+                    if let u = drafts.selected { model.show(flash: "Added to " + drafts.add(Drafts.quoteMarkdown(hit), to: u)) }
+                }
+            }
+            Section("Quote with citation, into") {
+                ForEach(drafts.items) { d in
+                    Button { model.show(flash: "Added to " + drafts.add(Drafts.quoteMarkdown(hit), to: d.url)) } label: { Text(label(d)) }
+                }
+            }
+            Section("Citation only, into") {
+                ForEach(drafts.items) { d in
+                    Button { model.show(flash: "Added to " + drafts.add(Drafts.citeMarkdown(hit), to: d.url)) } label: { Text(label(d)) }
+                }
+            }
+        } label: { Label("Add to Draft", systemImage: "text.append") }
+        .fixedSize()
+        .help("Choose the draft. In the open draft the text goes in at the cursor, in another draft at its end.")
+        .onAppear { drafts.refresh() }
     }
+
+    private func label(_ d: Drafts.Item) -> String { (d.url == drafts.selected ? "\u{2713} " : "") + d.title }
 }
 
 // MARK: - Settings

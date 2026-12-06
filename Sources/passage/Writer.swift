@@ -184,6 +184,21 @@ final class Drafts: ObservableObject {
         pdf = out.data; problems = out.problems
     }
 
+    /// Adds text to a chosen draft, wherever the editor is: at the cursor in the open draft when its editor is showing,
+    /// else at the end of that draft's file. Returns the draft's name.
+    @discardableResult
+    func add(_ s: String, to url: URL) -> String {
+        let name = url.deletingPathExtension().lastPathComponent
+        if url == selected {
+            if insertAtCursor != nil { insert(s) } else { text += (text.hasSuffix("\n") ? "\n" : "\n\n") + s.trimmingCharacters(in: .whitespacesAndNewlines) + "\n"; saveNow() }
+        } else if let old = try? String(contentsOf: url, encoding: .utf8) {
+            let add = (old.hasSuffix("\n") ? "\n" : "\n\n") + s.trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+            try? (old + add).write(to: url, atomically: true, encoding: .utf8)
+            refresh()
+        }
+        return name
+    }
+
     func insert(_ s: String) {
         if let f = insertAtCursor { f(s) } else { text += s }
     }

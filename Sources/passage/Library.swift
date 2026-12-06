@@ -269,6 +269,15 @@ final class Library: ObservableObject {
         return isNote(h) ? "Note text copied" : Library.copyMessages[mode]
     }
 
+    /// Copy Citation on a paper: the citation of the whole work, kept in Copied like the copies made from passages.
+    @discardableResult
+    func copyCitation(_ d: DocRow) -> String {
+        let text = citation(d)
+        put(text)
+        record(CopyRecord(text: text, title: d.title, citation: text, path: d.path, pageIndex: nil, date: Date()))
+        return "Citation copied"
+    }
+
     func copyAgain(_ r: CopyRecord) { put(r.text) }
 
     private func put(_ text: String) {

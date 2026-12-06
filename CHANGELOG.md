@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Add to Draft: choose which draft the quote or citation goes into. The open draft gets it at the cursor, another draft at its end.
+- Copy Citation on a paper is now kept in Copied.
+
 ## 0.4.0
 
 - Check before handing in: click a finding to jump to the place in the draft (text editor and visual editor). Clicking again goes to the next place it occurs.

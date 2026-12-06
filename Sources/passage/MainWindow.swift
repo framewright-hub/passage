@@ -774,9 +774,7 @@ struct DocDetail: View {
                                     .help("Write or update this paper's note in your notes folder (an Obsidian vault): reference, links, reading status, matrix and highlights")
                             }
                             Button {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(lib.citation(doc), forType: .string)
-                                model.show(flash: "Citation copied")
+                                model.show(flash: lib.copyCitation(doc))
                             } label: { Label("Copy Citation", systemImage: "text.badge.checkmark") }
                         }
                     }
