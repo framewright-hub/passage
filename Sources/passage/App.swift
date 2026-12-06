@@ -277,6 +277,76 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         showMainWindow(); return true
     }
 
+    // MARK: passage:// links (see PassageLink)
+
+    private var pendingLinks: [URL] = []
+    private var linkWait: AnyCancellable?
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme?.lowercased() == PassageLink.scheme { handleLink(url) }
+    }
+
+    /// A link that arrives while the app is still starting waits until the library has been read.
+    func handleLink(_ url: URL) {
+        guard lib.loaded else {
+            pendingLinks.append(url)
+            if linkWait == nil {
+                linkWait = lib.$loaded.filter { $0 }.first().receive(on: RunLoop.main).sink { [weak self] _ in
+                    guard let self else { return }
+                    let waiting = self.pendingLinks
+                    self.pendingLinks = []; self.linkWait = nil
+                    waiting.forEach { self.handleLink($0) }
+                }
+            }
+            return
+        }
+        guard let action = PassageLink.parse(url) else {
+            return linkProblem("Passage does not understand this link. Links start with passage://open, passage://search or passage://add-reading.", url)
+        }
+        let m = mainModel
+        switch action {
+        case .open(let key, let page):
+            guard let doc = document(key) else { return linkProblem("No paper with the key \u{201C}\(key)\u{201D} is in your library.", url) }
+            m.section = doc.isNote ? .notes : .all
+            m.selectedDoc = doc.id
+            showMainWindow()
+            if let page, !doc.isNote {
+                lib.pageIndex(docID: doc.id, page: page) { [weak self] i in
+                    guard let self, self.mainModel.selectedDoc == doc.id else { return }
+                    self.mainModel.docPage = i
+                }
+            }
+        case .search(let q):
+            m.section = .search
+            m.query = q
+            showMainWindow()
+        case .addReading(let key, let due):
+            guard let doc = document(key), !doc.isNote else { return linkProblem("No paper with the key \u{201C}\(key)\u{201D} is in your library.", url) }
+            let study = Study.shared
+            if study.entry(doc.citekey).status != "reading" { study.setStatus(doc.citekey, "toRead") }
+            if let due { study.setDue(doc.citekey, due) }
+            study.selected = doc.citekey
+            m.section = .reading
+            showMainWindow()
+            m.show(flash: due.map { "On your reading list, due \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "On your reading list")
+        }
+    }
+
+    /// A paper first, a note only when no paper has that key; exact key first, then ignoring case.
+    func document(_ key: String) -> DocRow? {
+        let exact = lib.docs.filter { $0.citekey == key }
+        let found = exact.isEmpty ? lib.docs.filter { $0.citekey.caseInsensitiveCompare(key) == .orderedSame } : exact
+        return found.first { !$0.isNote } ?? found.first
+    }
+
+    func linkProblem(_ message: String, _ url: URL) {
+        showMainWindow()
+        let a = NSAlert()
+        a.messageText = "This link cannot be opened"
+        a.informativeText = message + "\n\n" + String(url.absoluteString.prefix(300))
+        if let w = mainWindow { a.beginSheetModal(for: w) } else { a.runModal() }
+    }
+
     // MARK: main window
 
     @objc func showMainWindow() {

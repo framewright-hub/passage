@@ -41,6 +41,8 @@ final class Library: ObservableObject {
     @Published var passageCount = 0
     @Published var problem: String?
     @Published var history: [CopyRecord] = []
+    /// true once the index has been read after launch (or could not be): passage:// links wait for it
+    @Published var loaded = false
 
     private var embedder: Embedder?
     private var searcher: Searcher?
@@ -87,7 +89,7 @@ final class Library: ObservableObject {
     // MARK: start, reload, index
 
     func start() {
-        guard let modelDir else { problem = "The search model is missing from the app."; return }
+        guard let modelDir else { problem = "The search model is missing from the app."; loaded = true; return }
         searchQueue.async {
             do {
                 let e = try Embedder(model: modelDir.path)
@@ -99,14 +101,14 @@ final class Library: ObservableObject {
                 self.reloadOnQueue()
                 DispatchQueue.main.async { self.startIndexing() }
             } catch {
-                DispatchQueue.main.async { self.problem = "Cannot load the search model: \(error)" }
+                DispatchQueue.main.async { self.problem = "Cannot load the search model: \(error)"; self.loaded = true }
             }
         }
     }
 
     /// Re-reads the index (after indexing). Runs on the search queue.
     private func reloadOnQueue() {
-        guard let embedder, let store = try? Store(path: indexPath) else { return }
+        guard let embedder, let store = try? Store(path: indexPath) else { DispatchQueue.main.async { self.loaded = true }; return }
         searcher = Searcher(store: store, embedder: embedder)
         let docs = (try? store.listDocs()) ?? []
         let ann = (try? store.annotations()) ?? []
@@ -114,7 +116,19 @@ final class Library: ObservableObject {
         let refs = References.load(zotero: zoteroDir.map { URL(fileURLWithPath: $0) }, bibFiles: bibURLs, docs: docs)
         DispatchQueue.main.async {
             self.docs = docs; self.annotations = ann; self.passageCount = passages; self.refs = refs
+            self.loaded = true
             Drafts.shared.renderNow()
+        }
+    }
+
+    /// The page index of a page as cited ("5", "xii") in one document, for passage://open links.
+    func pageIndex(docID: Int64, page: String, done: @escaping (Int?) -> Void) {
+        let path = indexPath
+        searchQueue.async {
+            let store = try? Store(path: path)
+            let labels = ((try? store?.passages(docID: docID)) ?? []).map { (label: $0.pageLabel, index: $0.pageIndex) }
+            let i = PassageLink.pageIndex(for: page, labels: labels)
+            DispatchQueue.main.async { done(i) }
         }
     }
 

@@ -105,6 +105,15 @@ The [installation guide](docs/INSTALL.md) covers the first steps, permissions, u
 | Command + O | Show the passage in the main window |
 | Esc | Close the panel |
 
+- **Links from other apps**: `passage://` links open Passage from a note in Obsidian or Word, a calendar event, a reminder or the Open URLs action in Shortcuts. The link button next to a passage or a paper copies one.
+
+| Link | What it does |
+|---|---|
+| `passage://open?key=smith2021&page=5` | Opens the paper on the page cited as 5 (page is optional) |
+| `passage://search?q=social%20support` | Runs that search in the main window |
+| `passage://add-reading?key=smith2021&due=2026-12-20` | Puts the paper on the reading list (due date optional) |
+
+  A link only opens, searches or changes the reading list; it cannot open other files, delete or send anything.
 - **Drafts**: citations use the Pandoc form, so the same file works with Pandoc, Quarto or Zettlr: `[@key, p. 5]`, `[@a; @b]`, `@key [p. 5]`. Drafts are Markdown files in a folder you can open with any editor.
 
 Command line (the same binary as the app):

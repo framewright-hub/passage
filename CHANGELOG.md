@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- passage:// links: open a paper on a given page, run a search or add a paper to the reading list from Obsidian, Word, Calendar, Reminders or the Open URLs action in Shortcuts. A link button next to each passage and paper copies one.
+- The document list scrolls to a paper opened from outside it.
+
 ## 0.2.0
 
 - Ask Your Library: answers from your own passages, with numbered sources, through Claude Code, Codex, or an Anthropic or OpenAI API key. Off by default.

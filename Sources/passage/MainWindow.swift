@@ -18,6 +18,8 @@ final class MainModel: ObservableObject {
     @Published var searched = false
     @Published var selectedHit: Int64?
     @Published var selectedDoc: Int64?
+    /// the page a passage://open link asked for; any other choice of document starts again at the first page
+    @Published var docPage: Int?
     @Published var selectedCopy: UUID?
     @Published var flash = ""
     /// nil shows the tiles of all settings
@@ -32,6 +34,7 @@ final class MainModel: ObservableObject {
         self.lib = lib
         $query.debounce(for: .milliseconds(160), scheduler: RunLoop.main).removeDuplicates()
             .sink { [weak self] q in self?.runSearch(q) }.store(in: &bag)
+        $selectedDoc.removeDuplicates().sink { [weak self] _ in self?.docPage = nil }.store(in: &bag)
         // results found while the index was still being built are refreshed when it changes
         lib.$passageCount.removeDuplicates().dropFirst()
             .sink { [weak self] _ in guard let self, !self.query.isEmpty else { return }; self.runSearch(self.query) }.store(in: &bag)
@@ -453,6 +456,7 @@ struct DocList: View {
                     if !lib.hasSources { Button("Try the Sample Library") { SampleLibrary.install(lib: lib) } }
                 }
             } else {
+                ScrollViewReader { proxy in
                 List(shown, selection: $model.selectedDoc) { d in
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: d.isNote ? "note.text" : (d.source == "zotero" ? "books.vertical" : "doc.richtext"))
@@ -467,9 +471,13 @@ struct DocList: View {
                             .font(.caption).foregroundStyle(.tertiary)
                         }
                     }
-                    .padding(.vertical, 4).tag(d.id)
+                    .padding(.vertical, 4).tag(d.id).id(d.id)
                 }
                 .listStyle(.inset)
+                // a document chosen from outside the list (a passage:// link) is scrolled into view
+                .onAppear { if let id = model.selectedDoc { proxy.scrollTo(id, anchor: .center) } }
+                .onChange(of: model.selectedDoc) { _, id in if let id { withAnimation { proxy.scrollTo(id, anchor: .center) } } }
+                }
             }
         }
         .navigationTitle(title)
@@ -708,6 +716,10 @@ struct PassageDetail: View {
                     AddToDraftButton(drafts: Drafts.shared, hit: hit, model: model).controlSize(.large)
                 }
                 Spacer(minLength: 0)
+                if !lib.isNote(hit) && !hit.citekey.isEmpty {
+                    Button { copyLink(PassageLink.open(key: hit.citekey, page: hit.pageLabel ?? hit.pageIndex.map { String($0 + 1) })) } label: { Image(systemName: "link") }
+                        .controlSize(.large).help("Copy a passage:// link to this page, for Obsidian, Word, Calendar or Shortcuts")
+                }
                 Button { NSWorkspace.shared.open(URL(fileURLWithPath: hit.path)) } label: { Image(systemName: "arrow.up.forward.app") }
                     .controlSize(.large).help("Open in the default app")
             }
@@ -717,6 +729,12 @@ struct PassageDetail: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.secondary.opacity(0.18)))
         // controls on a light reading surface use the light appearance, on night the dark one
         .environment(\.colorScheme, look.cardScheme ?? colorScheme)
+    }
+
+    func copyLink(_ url: URL) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        model.show(flash: "Link copied")
     }
 
     var authorLine: String? {
@@ -753,6 +771,14 @@ struct DocDetail: View {
                         } label: { Label("Copy Citation", systemImage: "text.badge.checkmark") }
                     }
                     HStack {
+                        if !doc.isNote && !doc.citekey.isEmpty {
+                            Button {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(PassageLink.open(key: doc.citekey).absoluteString, forType: .string)
+                                model.show(flash: "Link copied")
+                            } label: { Image(systemName: "link") }
+                                .help("Copy a passage:// link to this paper, for Obsidian, Word, Calendar or Shortcuts")
+                        }
                         Button { NSWorkspace.shared.open(URL(fileURLWithPath: doc.path)) } label: { Image(systemName: "arrow.up.forward.app") }
                             .help("Open in the default app")
                         Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: doc.path)]) } label: { Image(systemName: "folder") }
@@ -763,7 +789,7 @@ struct DocDetail: View {
             .padding(16)
             Divider()
             if doc.path.lowercased().hasSuffix(".pdf") {
-                PDFKitView(path: doc.path, pageIndex: 0, passage: nil)
+                PDFKitView(path: doc.path, pageIndex: model.docPage ?? 0, passage: nil)
             } else {
                 NoteText(lib: lib, path: doc.path, focus: nil)
             }
