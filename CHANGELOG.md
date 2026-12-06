@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Check before handing in: click a finding to jump to the place in the draft (text editor and visual editor). Clicking again goes to the next place it occurs.
 - Drafts: Import. A paper started in Word, RTF, OpenDocument, HTML, Markdown or text becomes a draft that is already formatted: title page fields, APA heading levels, block quotes, lists, page breaks, and (Author, Year) citations linked to works in the library. The reference list is left out because Passage builds it. The original file is not changed. Also by dropping a file on the draft list.
