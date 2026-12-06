@@ -187,6 +187,24 @@ final class Library: ObservableObject {
         }
     }
 
+    /// Files were moved inside a source folder: the index, the copy history and saved answers follow them,
+    /// so nothing has to be read again (a scanned PDF would be recognised again for minutes).
+    func relocate(_ moves: [(from: String, to: String)], done: @escaping () -> Void = {}) {
+        let path = indexPath
+        searchQueue.async {
+            if let store = try? Store(path: path) { for m in moves { try? store.relocate(from: m.from, to: m.to) } }
+            self.reloadOnQueue()
+            DispatchQueue.main.async {
+                var map: [String: String] = [:]
+                for m in moves { map[m.from] = m.to }
+                self.history = self.history.map { var r = $0; if let n = map[r.path] { r.path = n }; return r }
+                if let d = try? JSONEncoder().encode(self.history) { self.defaults.set(d, forKey: "history") }
+                Assistant.shared.relocate(map)
+                done()
+            }
+        }
+    }
+
     /// Deletes the index and builds it again from the sources.
     func rebuildIndex() {
         guard !indexing else { return }

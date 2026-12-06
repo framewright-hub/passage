@@ -40,6 +40,9 @@ final class Drafts: ObservableObject {
     /// Text editor only: select a range, and wrap the selection (before, after, text used when nothing is selected).
     var selectInEditor: ((NSRange) -> Void)?
     var wrapSelection: ((String, String, String) -> Void)?
+    /// Visual editor only: scroll to the block that holds the text and mark it.
+    var revealBlock: ((String) -> Void)?
+    private var revealLast: (anchor: String, from: Int)?
     private var loading = false
     private var saveWork: DispatchWorkItem?
     private var renderWork: DispatchWorkItem?
@@ -228,6 +231,37 @@ final class Drafts: ObservableObject {
             }
             DispatchQueue.main.async { self.checkItems = items; self.checking = false }
         }
+    }
+
+    /// Every place `anchor` is in `text`. A citation key (@smith2020) matches only the whole key, not the start of a longer one.
+    static func occurrences(of anchor: String, in text: String) -> [NSRange] {
+        let ns = text as NSString
+        var out: [NSRange] = []
+        guard !anchor.isEmpty else { return out }
+        let wholeKey = anchor.hasPrefix("@") && (anchor.last.map { $0.isLetter || $0.isNumber || $0 == "_" } ?? false)
+        var from = 0
+        while from < ns.length {
+            let r = ns.range(of: anchor, options: .literal, range: NSRange(location: from, length: ns.length - from))
+            if r.location == NSNotFound { break }
+            from = r.location + max(r.length, 1)
+            if wholeKey, NSMaxRange(r) < ns.length, let c = Unicode.Scalar(ns.character(at: NSMaxRange(r))),
+               CharacterSet.alphanumerics.contains(c) || c == "_" || c == ":" { continue }
+            out.append(r)
+        }
+        return out
+    }
+
+    /// Check panel: takes the writer to the place a finding is about. Clicking the same finding again goes to the next place it occurs.
+    func reveal(_ anchor: String) {
+        if mode == "visual" { revealBlock?(anchor); return }
+        let found = Drafts.occurrences(of: anchor, in: text)
+        guard !found.isEmpty else { return }
+        var i = 0
+        if let l = revealLast, l.anchor == anchor, let n = found.firstIndex(where: { $0.location > l.from }) { i = n }
+        revealLast = (anchor, found[i].location)
+        let r = found[i]
+        // the popover is still closing; give the editor a moment to take the focus back
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { self.selectInEditor?(r) }
     }
 
     /// The same paper as a Word document (Office Open XML written by macOS). Page numbers are not included.
@@ -540,11 +574,24 @@ struct DraftList: View {
                     Text("Write a paper here with citations from your library, then export an APA formatted PDF.")
                 } actions: {
                     Button("New Draft") { drafts.newDraft() }
+                    Button("Import a Paper\u{2026}") { drafts.importDocument() }
                 }
             }
         }
         .toolbar {
             ToolbarItem { Button { drafts.newDraft() } label: { Label("New Draft", systemImage: "square.and.pencil") }.help("New draft (Markdown file)") }
+            ToolbarItem {
+                Button { drafts.importDocument() } label: { Label("Import", systemImage: "square.and.arrow.down.on.square") }
+                    .help("Import a paper started elsewhere: Word, RTF, OpenDocument, Markdown or text. Your file is not changed.")
+            }
+        }
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            for p in providers {
+                _ = p.loadObject(ofClass: URL.self) { url, _ in
+                    if let url { DispatchQueue.main.async { drafts.importFiles([url]) } }
+                }
+            }
+            return true
         }
         .navigationTitle("Drafts")
         .onAppear { drafts.refresh() }
@@ -626,8 +673,15 @@ struct DraftEditor: View {
             Button { drafts.check(); showCheck.value = true } label: { Label("Check", systemImage: "checklist") }
                 .help("Check citations, references and quotes before handing in")
                 .popover(isPresented: $showCheck.value, arrowEdge: .bottom) {
-                    if drafts.checking { ProgressView().padding(40) } else { CheckPanel(items: drafts.checkItems) }
+                    if drafts.checking { ProgressView().padding(40) } else {
+                        CheckPanel(items: drafts.checkItems) { item in
+                            showCheck.value = false
+                            if let a = item.anchor { drafts.reveal(a) }
+                        }
+                    }
                 }
+            Button { drafts.importDocument() } label: { Label("Import", systemImage: "square.and.arrow.down.on.square") }
+                .help("Import a paper started elsewhere as a new draft: Word, RTF, OpenDocument, Markdown or text. It is formatted for you.")
             Menu {
                 Button("PDF (APA 7)…") { drafts.exportPDF() }.keyboardShortcut("e", modifiers: [.command, .shift])
                 Button("Word Document…") { drafts.exportWord() }
@@ -757,6 +811,7 @@ struct MarkdownEditor: NSViewRepresentable {
         v.string = drafts.text
         context.coordinator.view = v
         let d = drafts
+        d.revealBlock = nil
         drafts.insertAtCursor = { [weak v] s in
             guard let v else { d.text += s; return }
             v.window?.makeFirstResponder(v)
@@ -766,6 +821,7 @@ struct MarkdownEditor: NSViewRepresentable {
             guard let v, NSMaxRange(r) <= (v.string as NSString).length else { return }
             v.window?.makeFirstResponder(v)
             v.setSelectedRange(r); v.scrollRangeToVisible(r)
+            v.showFindIndicator(for: r)
         }
         drafts.wrapSelection = { [weak v] before, after, sample in
             guard let v else { d.text += before + sample + after; return }

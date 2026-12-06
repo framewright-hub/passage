@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Check before handing in: click a finding to jump to the place in the draft (text editor and visual editor). Clicking again goes to the next place it occurs.
+- Drafts: Import. A paper started in Word, RTF, OpenDocument, HTML, Markdown or text becomes a draft that is already formatted: title page fields, APA heading levels, block quotes, lists, page breaks, and (Author, Year) citations linked to works in the library. The reference list is left out because Passage builds it. The original file is not changed. Also by dropping a file on the draft list.
+- AI Helper: an "In use now" summary shows the chosen way, model, readiness, what is sent out and whether the key is saved. Choices are saved as they are made.
+- Settings, Library: Organize with AI for the PDF folder and the notes folder. The AI helper proposes topic folders; you edit the proposal and confirm before any file moves. Files are only moved (never renamed, overwritten or deleted), the index follows them without reading anything again, and the move can be undone.
+- A PDF keeps its citation key from library.json when it sits in a subfolder.
+- Tests: passage organize-selftest.
+
 ## 0.3.1
 
 A security and reliability release after a full review of the code. Updating is recommended.

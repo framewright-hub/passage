@@ -772,5 +772,15 @@ final class Assistant: ObservableObject {
     }
 
     func delete(_ id: UUID) { history.removeAll { $0.id == id }; save() }
+
+    /// Sources of saved answers point at files; follow them when files are moved.
+    func relocate(_ map: [String: String]) {
+        history = history.map { r in
+            var r = r
+            r.sources = r.sources.map { var s = $0; if let n = map[s.path] { s.path = n }; return s }
+            return r
+        }
+        save()
+    }
     private func save() { if let d = try? JSONEncoder().encode(history) { defaults.set(d, forKey: "ai.history") } }
 }

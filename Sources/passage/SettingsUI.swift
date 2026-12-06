@@ -304,6 +304,8 @@ struct LibrarySettings: View {
     @ObservedObject var notes = LiteratureNotes.shared
     @ObservedObject var lookup = ReferenceLookup.shared
     @ObservedObject var sync = CalendarSync.shared
+    @ObservedObject var ai = Assistant.shared
+    @ObservedObject var organizer = Organizer.shared
 
     var body: some View {
         SwiftUI.Section("Where your reading is") {
@@ -313,11 +315,11 @@ struct LibrarySettings: View {
                 HStack(alignment: .top, spacing: 10) {
                     source("Zotero library", "Papers, highlights and reference details.", lib.zoteroDir, "books.vertical",
                            choose: lib.chooseZotero) { lib.zoteroDir = nil; lib.startIndexing() }
-                    source("PDF folder", "Any folder of PDFs, scans included.", lib.pdfFolder, "doc.richtext",
+                    source("PDF folder", "Any folder of PDFs, scans included.", lib.pdfFolder, "doc.richtext", organize: .pdf,
                            choose: lib.choosePDFFolder) { lib.pdfFolder = nil; lib.startIndexing() }
                 }
                 HStack(alignment: .top, spacing: 10) {
-                    source("Notes folder", "Word, RTF, OpenDocument, Markdown or text.", lib.notesFolder, "note.text",
+                    source("Notes folder", "Word, RTF, OpenDocument, Markdown or text.", lib.notesFolder, "note.text", organize: .notes,
                            choose: lib.chooseNotes) { lib.notesFolder = nil; lib.startIndexing() }
                     source("BibTeX file", "Full reference details for APA.", lib.bibFile, "text.book.closed",
                            choose: lib.chooseBibFile) { lib.bibFile = nil }
@@ -336,7 +338,12 @@ struct LibrarySettings: View {
             }
             Text("Scanned PDFs are read with text recognition on this Mac. Initials, journal, volume, pages and DOI come from Zotero, the BibTeX file and any .bib file in the PDF folder.")
                 .font(.caption).foregroundStyle(.secondary)
+            Text(ai.provider == .off
+                 ? "Organize with AI sorts the files of the PDF folder or the notes folder into topic folders. Turn on the AI helper first (AI Helper in the sidebar of Settings)."
+                 : "Organize with AI proposes topic folders for the files in the PDF folder or the notes folder. You see the proposal first; files are only moved, and the move can be undone here.")
+                .font(.caption).foregroundStyle(.secondary)
         }
+        .sheet(isPresented: $organizer.open) { OrganizeSheet(o: organizer, lib: lib) }
         SwiftUI.Section("Writing") {
             HStack(alignment: .top, spacing: 10) {
                 source("Drafts folder", "Where your Markdown drafts are saved.", drafts.folder.path, "square.and.pencil",
@@ -415,6 +422,7 @@ struct LibrarySettings: View {
     }
 
     func source(_ title: String, _ subtitle: String, _ value: String?, _ icon: String, removeTitle: String = "Remove",
+                organize: OrganizeKind? = nil,
                 choose: @escaping () -> Void, remove: @escaping () -> Void) -> some View {
         OptionCard(icon: icon, title: title, subtitle: subtitle, done: value != nil, minHeight: 128) {
             Text(value.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "Not set")
@@ -425,6 +433,19 @@ struct LibrarySettings: View {
                 if value != nil { Button(removeTitle, role: .destructive, action: remove) }
             }
             .controlSize(.small).padding(.top, 2)
+            if let kind = organize, value != nil {
+                HStack(spacing: 6) {
+                    Button { organizer.start(kind, lib: lib) } label: { Label("Organize with AI\u{2026}", systemImage: "sparkles") }
+                        .disabled(ai.provider == .off || organizer.open || lib.indexing)
+                        .help(ai.provider == .off ? "Turn on the AI helper in Settings first"
+                                                  : "The AI helper proposes topic folders for these files. You see the proposal before anything moves.")
+                    if organizer.hasLog(kind) {
+                        Button("Undo Last Move") { organizer.undo(kind, lib: lib) }
+                            .help("Put the files back where they were before the last Organize with AI")
+                    }
+                }
+                .controlSize(.small)
+            }
         }
     }
 }

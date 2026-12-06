@@ -99,7 +99,7 @@ enum Indexer {
                 stats.failed += 1; log("  ! cannot read \((meta.path as NSString).lastPathComponent)")
                 progress(i + 1, jobs.count); continue
             }
-            if meta.source == "folder" { fillFolderMeta(&meta) }
+            if meta.source == "folder" { fillFolderMeta(&meta, root: pdfs) }
             if chunks.isEmpty { log("  ! no text in \((meta.path as NSString).lastPathComponent) (scanned PDF? text recognition is not supported yet)") }
             let vecs = embedder.embed(chunks)
             try store.write(doc: meta, chunks: chunks, vectors: vecs)
@@ -116,13 +116,17 @@ enum Indexer {
     }
 
     /// Completes title, authors and citekey of a folder PDF from library.json or the PDF's own attributes.
-    private static func fillFolderMeta(_ meta: inout DocMeta) {
+    /// library.json is read from the PDF's own folder and then from the top of the PDF folder, so a paper keeps its
+    /// citation key when it is moved into a subfolder (Organize with AI does that).
+    private static func fillFolderMeta(_ meta: inout DocMeta, root: URL?) {
         let url = URL(fileURLWithPath: meta.path)
         let dir = url.deletingLastPathComponent()
         var entry: Entry?
-        if let d = try? Data(contentsOf: dir.appendingPathComponent("library.json")),
-           let entries = try? JSONDecoder().decode([Entry].self, from: d) {
-            entry = entries.first { $0.file == url.lastPathComponent }
+        for d in [dir, root].compactMap({ $0 }) where entry == nil {
+            if let data = try? Data(contentsOf: d.appendingPathComponent("library.json")),
+               let entries = try? JSONDecoder().decode([Entry].self, from: data) {
+                entry = entries.first { $0.file == url.lastPathComponent }
+            }
         }
         if entry?.title == nil || entry?.authors == nil, let r = Extract.pdfAttributes(at: url) {
             if entry?.title == nil, let t = r.title { meta.title = t }

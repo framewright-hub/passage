@@ -62,6 +62,20 @@ final class Store {
         return s.step() ? s.double(0) : nil
     }
 
+    /// The first passage of a document, for showing what it is about.
+    func firstText(docID: Int64) -> String? {
+        guard let s = try? db.prepare("SELECT text FROM chunks WHERE doc_id=? AND kind IN ('text','md') ORDER BY page_index, id LIMIT 1") else { return nil }
+        s.bind(1, docID)
+        return s.step() ? s.string(0) : nil
+    }
+
+    /// The file was moved: keep its passages, highlights and vectors under the new path.
+    func relocate(from old: String, to new: String) throws {
+        let s = try db.prepare("UPDATE docs SET path=? WHERE path=?")
+        s.bind(1, new); s.bind(2, old)
+        try s.run()
+    }
+
     func deleteDoc(path: String) throws {
         let ids = try db.prepare("SELECT c.id FROM chunks c JOIN docs d ON d.id=c.doc_id WHERE d.path=?")
         ids.bind(1, path)

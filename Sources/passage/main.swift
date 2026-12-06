@@ -331,9 +331,119 @@ do {
         for i in Checker.run(text: text, refs: refs, passagesFor: { key in
             docs.first { $0.citekey == key && !$0.isNote }.flatMap { try? store.passages(docID: $0.id) }
         }) {
-            print(["OK  ", "WARN", "FIX "][i.level.rawValue], i.title, "|", i.detail)
+            print(["OK  ", "WARN", "FIX "][i.level.rawValue], i.title, "|", i.detail, i.anchor.map { "| at: \($0)" } ?? "")
         }
         if args.count >= 2 { try Drafts.docx(text, refs: refs)?.write(to: expand(args[1])); print("wrote \(args[1])") }
+
+    case "import-draft":   // passage import-draft paper.docx out.md [--db index.sqlite]: a paper started elsewhere as a Markdown draft
+        guard args.count >= 2 else { fail("usage: passage import-draft paper.docx out.md [--db index.sqlite]") }
+        let docs = (try? Store(path: dbPath).listDocs()) ?? []
+        let refs = References.load(zotero: zoteroRefOpt.map(expand), bibFiles: bibOpt.map { [expand($0)] } ?? [], docs: docs)
+        let (md, report) = try DraftImport.convert(expand(args[0]), refs: refs)
+        try md.write(to: expand(args[1]), atomically: true, encoding: .utf8)
+        print(report.summary(file: expand(args[0]).lastPathComponent))
+
+    case "organize-selftest":   // checks Organize with AI, the import of papers and the Check anchors without the AI helper
+        var passed = 0, failed = 0
+        func check(_ name: String, _ ok: Bool) { print(ok ? "ok   " : "FAIL ", name); if ok { passed += 1 } else { failed += 1 } }
+        // reading the AI helper's answer
+        check("answer in a code fence", Organizer.parse("Here:\n```json\n{\"assignments\":[{\"id\":1,\"folder\":\"Memory\"},{\"id\":\"2\",\"folder\":\"Methods\"}]}\n```") == [1: "Memory", 2: "Methods"])
+        check("answer that is not JSON", Organizer.parse("I cannot do that") == nil && Organizer.parse("{\"assignments\":[]}") == nil)
+        check("folder name: slashes, colons, dashes", Organizer.folderName("Eye/witness: Memory \u{2014} 2020") == "Eye witness Memory - 2020")
+        check("folder name: dots and empty", Organizer.folderName("..") == "Other" && Organizer.folderName("  ") == "Other" && Organizer.folderName("../x") == "x")
+        check("folder name: length", Organizer.folderName(String(repeating: "a", count: 200)).count <= 60)
+        // moving, never overwriting, and back
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("passage-organize-\(getpid())")
+        try? FileManager.default.removeItem(at: tmp)
+        try FileManager.default.createDirectory(at: tmp.appendingPathComponent("Memory"), withIntermediateDirectories: true)
+        for f in ["a.pdf", "b.pdf", "Memory/a.pdf"] { try "x-\(f)".write(to: tmp.appendingPathComponent(f), atomically: true, encoding: .utf8) }
+        func item(_ id: Int, _ file: String, _ cur: String, _ folder: String) -> OrganizeItem {
+            OrganizeItem(id: id, path: tmp.appendingPathComponent(file).path, title: file, authors: "", year: "", snippet: "", current: cur, folder: folder)
+        }
+        let r = Organizer.moveFiles([item(1, "a.pdf", "", "Memory"), item(2, "b.pdf", "", "Methods"), item(3, "b.pdf", "", "../evil")], root: tmp)
+        check("two files moved", r.moves.count == 2 && r.failed == 1)
+        check("a name that is taken gets a number", FileManager.default.fileExists(atPath: tmp.appendingPathComponent("Memory/a 2.pdf").path)
+              && (try? String(contentsOfFile: tmp.appendingPathComponent("Memory/a.pdf").path, encoding: .utf8)) == "x-Memory/a.pdf")
+        check("a folder outside the source is refused", !FileManager.default.fileExists(atPath: tmp.deletingLastPathComponent().appendingPathComponent("evil").path))
+        check("only the new folder is recorded as created", r.created == [tmp.appendingPathComponent("Methods").path])
+        let back = Organizer.putBack(OrganizeLog(date: Date(), root: tmp.path, moves: r.moves, created: r.created))
+        check("put back", back.count == 2 && FileManager.default.fileExists(atPath: tmp.appendingPathComponent("a.pdf").path)
+              && FileManager.default.fileExists(atPath: tmp.appendingPathComponent("b.pdf").path)
+              && !FileManager.default.fileExists(atPath: tmp.appendingPathComponent("Methods").path)
+              && FileManager.default.fileExists(atPath: tmp.appendingPathComponent("Memory/a.pdf").path))
+        // a source folder reached through a link such as /tmp: the second file into a folder that exists now must move too
+        let tmp2 = URL(fileURLWithPath: "/private/tmp/passage-organize2-\(getpid())")
+        try? FileManager.default.removeItem(at: tmp2)
+        try FileManager.default.createDirectory(at: tmp2, withIntermediateDirectories: true)
+        for f in ["p.pdf", "q.pdf"] { try "x".write(to: tmp2.appendingPathComponent(f), atomically: true, encoding: .utf8) }
+        let r2 = Organizer.moveFiles(["p.pdf", "q.pdf"].enumerated().map {
+            OrganizeItem(id: $0.offset, path: tmp2.appendingPathComponent($0.element).path, title: $0.element, authors: "", year: "", snippet: "", current: "", folder: "Topic")
+        }, root: tmp2)
+        check("two files into one new folder", r2.moves.count == 2 && r2.failed == 0)
+        try? FileManager.default.removeItem(at: tmp2)
+        // the index follows a moved file
+        let dbFile = tmp.appendingPathComponent("t.sqlite").path
+        let st = try Store(path: dbFile)
+        try st.write(doc: DocMeta(source: "folder", path: "/x/a.pdf", key: nil, title: "A", authors: ["Doe"], year: "2020", citekey: "doe2020a", mtime: 5),
+                     chunks: [Chunk(kind: "text", pageLabel: "1", pageIndex: 0, text: "hello world again", comment: nil, sentences: ["hello world again"])], vectors: [[[0.1, 0.2]]])
+        try st.relocate(from: "/x/a.pdf", to: "/x/Memory/a.pdf")
+        let moved = try st.listDocs().first
+        check("index keeps passages under the new path", moved?.path == "/x/Memory/a.pdf" && moved?.passages == 1 && st.docMtime(path: "/x/Memory/a.pdf") == 5 && st.docMtime(path: "/x/a.pdf") == nil)
+        try? FileManager.default.removeItem(at: tmp)
+        // Check: where a finding points
+        let draft = "---\ntitle: T\n---\n\nA \u{201C}answered eighty one percent correctly\u{201D} [@smith2020jurors, p. 1] and [@smith2020jurors2]."
+        let items = Checker.run(text: draft, refs: [:], passagesFor: { _ in nil })
+        check("unknown citation points at its key", items.contains { $0.title.hasPrefix("Unknown citation @smith2020jurors") && $0.anchor == "@smith2020jurors" })
+        let places = Drafts.occurrences(of: "@smith2020jurors", in: draft)
+        check("a key does not match the start of a longer key", places.count == 1)
+        check("a quote points at its own text", Checker.quotes(in: draft).first.map { Drafts.occurrences(of: $0.anchor, in: draft).count == 1 } == true)
+        // importing a paper: citations, title page, structure
+        func ref(_ key: String, _ family: String, _ year: String, _ title: String) -> RefMeta {
+            RefMeta(key: key, authors: [.init(family: family)], year: year, title: title, source: "index")
+        }
+        let refs = [ref("ortega2023confidence", "Ortega", "2023", "Confidence"), ref("ortega2023lineup", "Ortega", "2023", "Lineup"), ref("nakamura2020x", "Nakamura", "2020", "X")]
+        let idx = DraftImport.CiteIndex(refs: Dictionary(uniqueKeysWithValues: refs.map { ($0.key, $0) }))
+        var found = 0, linked = 0
+        func link(_ s: String) -> String { DraftImport.link(s, index: idx, found: &found, linked: &linked) }
+        check("import: (Author, Year, p.)", link("as shown (Nakamura, 2020, p. 4).") == "as shown [@nakamura2020x, p. 4].")
+        check("import: Author (Year)", link("Nakamura (2020) found it.") == "@nakamura2020x found it.")
+        check("import: Author et al. (Year, p.)", link("Nakamura et al. (2020, p. 4) found it.") == "@nakamura2020x [p. 4] found it.")
+        check("import: two works in one pair of brackets", link("(Nakamura, 2020; Ortega et al., 2023b)") == "[@nakamura2020x; @ortega2023lineup]")
+        check("import: same author and year without a letter is left alone", link("(Ortega et al., 2023)") == "(Ortega et al., 2023)")
+        check("import: unknown work and prefixed citation are left alone", link("(Smith, 1999) and (e.g., Nakamura, 2020)") == "(Smith, 1999) and (e.g., Nakamura, 2020)")
+        check("import: a bracket that is not a citation is left alone", link("(see Figure 2 in 2020)") == "(see Figure 2 in 2020)")
+        let paras: [DraftImport.Para] = ["Title of the Paper", "Jordyn Test", "Department of Psychology, ASU", "PSY 710: Forensic Psychology", "Dr. Example", "5 December 2026"].map { var p = DraftImport.Para(); p.plain = $0; p.marked = $0; return p }
+        let tp = DraftImport.titlePage(paras)
+        check("import: title page fields", tp.fields["title"] == "Title of the Paper" && tp.fields["author"] == "Jordyn Test" && tp.fields["affiliation"] == "Department of Psychology, ASU"
+              && tp.fields["course"] == "PSY 710: Forensic Psychology" && tp.fields["instructor"] == "Dr. Example" && tp.fields["date"] == "5 December 2026" && tp.consumed == 6)
+        print("\(passed) passed, \(failed) failed")
+        exit(failed == 0 ? 0 : 1)
+
+    case "organize":   // passage organize DIR --db index.sqlite --provider codex|claudeCode|... [--ai-model m] [--apply]: proposal, or the move on a copy
+        guard args.count >= 1, let p = AIProvider(rawValue: option("--provider") ?? "") else { fail("usage: passage organize DIR --db index.sqlite --provider codex|claudeCode|... [--ai-model m] [--apply]") }
+        let apply = flag("--apply")
+        let root = URL(fileURLWithPath: (args[0] as NSString).expandingTildeInPath).path   // not standardized: /private/tmp must stay /private/tmp
+        let store = try Store(path: dbPath)
+        let docs = try store.listDocs().filter { $0.source == "folder" && $0.path.hasPrefix(root + "/") }
+        let client = AIClient(provider: p, model: option("--ai-model") ?? p.suggestedModel)
+        let sem = DispatchSemaphore(value: 0)
+        Task {
+            do {
+                let built = Organizer.gather(docs, rootPath: root, indexPath: dbPath)
+                let result = try await Organizer.ask(built, client: client) { print($0) }
+                for f in Set(result.map(\.folder)).sorted() {
+                    print("\n[\(f.isEmpty ? "stays" : f)]")
+                    for i in result where i.folder == f { print("   \(i.title)  (\(i.fileName))") }
+                }
+                if apply {
+                    let r = Organizer.moveFiles(result, root: URL(fileURLWithPath: root))
+                    for m in r.moves { try store.relocate(from: m.from, to: m.to) }
+                    print("\nmoved \(r.moves.count), failed \(r.failed), folders created \(r.created.count)")
+                }
+            } catch { print("error: \(error)") }
+            sem.signal()
+        }
+        sem.wait()
 
     case "ask":   // passage ask "question" --provider claudeCode|codex|anthropic|openai [--model m]
         guard args.count >= 1, let p = AIProvider(rawValue: option("--provider") ?? "") else { fail("usage: passage ask \"question\" --provider apple|ollama|lmstudio|codex|claudeCode|openai|anthropic|deepseek|openrouter|gemini|groq|mistral") }

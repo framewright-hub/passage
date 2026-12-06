@@ -141,6 +141,11 @@ final class VisualDraft: ObservableObject {
     @Published var blocks: [DraftBlock] = []
     @Published var active: UUID?
     @Published var dragging: UUID?
+    /// The block a Check finding pointed to: marked for a moment.
+    @Published var flash: UUID?
+    struct Jump: Equatable { var id: UUID; var n: Int }
+    @Published var jump: Jump?
+    private var revealLast: (anchor: String, block: Int)?
     var newKind: DraftBlock.Kind?
     private(set) var last = ""
     weak var drafts: Drafts?
@@ -232,6 +237,19 @@ final class VisualDraft: ObservableObject {
 
     func dropped() { dragging = nil; newKind = nil; commit() }
 
+    /// Check panel: scrolls to the block that holds `anchor`, focuses it and marks it. Again on the same finding: the next block.
+    func reveal(_ anchor: String) {
+        let hits = blocks.indices.filter { !Drafts.occurrences(of: anchor, in: blocks[$0].text).isEmpty }
+        guard !hits.isEmpty else { return }
+        var at = hits[0]
+        if let l = revealLast, l.anchor == anchor, let n = hits.first(where: { $0 > l.block }) { at = n }
+        revealLast = (anchor, at)
+        let id = blocks[at].id
+        active = id; flash = id
+        jump = Jump(id: id, n: (jump?.n ?? 0) + 1)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { [weak self] in if self?.flash == id { self?.flash = nil } }
+    }
+
     /// A citation or quote from the Cite button: long quotes become their own block, the rest goes into the block being edited.
     func insertFromCite(_ s: String) {
         let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -259,11 +277,13 @@ struct VisualDraftEditor: View {
         HStack(spacing: 0) {
             palette
             Divider()
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     PaperDetails(model: model)
                     ForEach(model.blocks) { b in
                         BlockRow(block: b, model: model, focus: $focus)
+                            .id(b.id)
                             .opacity(model.dragging == b.id ? 0.35 : 1)
                             .onDrop(of: [.text], delegate: BlockDrop(target: b.id, model: model))
                     }
@@ -285,6 +305,12 @@ struct VisualDraftEditor: View {
             .background(look.readingBG)
             .foregroundStyle(look.readingText)
             .environment(\.colorScheme, look.cardScheme ?? (NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light))
+            .onChange(of: model.jump) { _, j in
+                guard let j else { return }
+                withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(j.id, anchor: .center) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { focus = j.id }
+            }
+            }
         }
         .onAppear {
             model.drafts = drafts
@@ -292,6 +318,10 @@ struct VisualDraftEditor: View {
             let m = model
             drafts.insertAtCursor = { [weak m] s in m?.insertFromCite(s) }
             drafts.selectInEditor = nil; drafts.wrapSelection = nil
+            drafts.revealBlock = { [weak m] anchor in
+                // the popover is still closing
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { m?.reveal(anchor) }
+            }
         }
         .onChange(of: drafts.text) { _, t in if t != model.last { model.load(t) } }
         .onChange(of: focus) { _, f in if let f { model.active = f } }
@@ -445,8 +475,10 @@ struct BlockRow: View {
             .help("\(block.kind.name): change type, move or delete")
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 8).fill(on ? look.accent.opacity(0.07) : .clear))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? look.accent.opacity(0.45) : Color.secondary.opacity(0.14)))
+        .background(RoundedRectangle(cornerRadius: 8).fill(model.flash == block.id ? Color.orange.opacity(0.22) : on ? look.accent.opacity(0.07) : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(model.flash == block.id ? Color.orange : on ? look.accent.opacity(0.45) : Color.secondary.opacity(0.14),
+                                                                lineWidth: model.flash == block.id ? 2 : 1))
+        .animation(.easeOut(duration: 0.3), value: model.flash)
     }
 
     private var binding: Binding<String> {

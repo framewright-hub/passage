@@ -164,6 +164,7 @@ struct AISettingsSection: View {
     var method: AIMethod? { ai.provider.method }
 
     var body: some View {
+        SwiftUI.Section("In use now") { summary }
         SwiftUI.Section("How it runs") {
             Text("Optional. The helper answers questions from your own passages and fills the literature matrix. Choose how it runs:")
                 .font(.caption).foregroundStyle(.secondary)
@@ -178,6 +179,60 @@ struct AISettingsSection: View {
             }
         }
         .onAppear { ai.detect(); ai.refresh() }
+    }
+
+    // MARK: what is chosen now
+
+    private var modelText: String {
+        switch ai.provider {
+        case .off: return ""
+        case .apple: return "Apple on-device model"
+        case .claudeCode: return ai.model.isEmpty ? "Default of your plan" : ai.model.capitalized
+        default: return ai.model.isEmpty ? "none chosen yet" : ai.model
+        }
+    }
+
+    /// The choice as it stands: a Save button would only repeat it, because every choice below is kept as soon as it is made.
+    @ViewBuilder var summary: some View {
+        let p = ai.provider
+        let st = ai.ready[p]
+        let good = p != .off && st?.ok == true
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: p == .off ? "power.circle" : good ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                    .font(.title2)
+                    .foregroundStyle(p == .off ? Color.secondary : good ? Color.green : Color.orange)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(p == .off ? "AI helper is off" : p.label).font(.headline)
+                    Text(p == .off ? "Nothing leaves this Mac." : good ? "Ready to use" : (st?.message ?? "Not checked yet. Press Test Connection."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if p != .off { Button("Turn Off") { ai.provider = .off }.controlSize(.small) }
+            }
+            if p != .off {
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 3) {
+                    GridRow { Text("Runs").foregroundStyle(.secondary); Text(p.method?.title ?? "") }
+                    GridRow { Text("Model").foregroundStyle(.secondary); Text(modelText) }
+                    GridRow {
+                        Text("Sent out").foregroundStyle(.secondary)
+                        Text(p.company.map { "Questions and the passages found for them go to \($0)." } ?? "Nothing. It runs on this Mac.")
+                    }
+                    if p.needsKey {
+                        GridRow { Text("Key").foregroundStyle(.secondary); Text(ai.hasKey(p) ? "Saved in your Keychain" : "Not saved yet") }
+                    }
+                }
+                .font(.callout)
+            }
+            if !key.value.isEmpty {
+                Label("The key you typed is not saved yet. Press Save next to it.", systemImage: "exclamationmark.circle")
+                    .font(.caption).foregroundStyle(.orange)
+            } else {
+                Label("Saved automatically. Every choice below applies as soon as you make it.", systemImage: "checkmark.circle")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     // MARK: method cards
