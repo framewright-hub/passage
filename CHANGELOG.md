@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- Highlights: the PDF preview fills the height of the window under the highlight card.
+
 ## 0.4.1
 
 - Add to Draft: choose which draft the quote or citation goes into. The open draft gets it at the cursor, another draft at its end.
