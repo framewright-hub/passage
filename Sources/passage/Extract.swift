@@ -215,6 +215,7 @@ enum Extract {
     /// Markdown notes: one chunk per paragraph (front matter skipped).
     static func markdown(at url: URL) -> [Chunk] {
         guard var s = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        s = LiteratureNote.withoutPassageBlock(s)   // literature notes written by Passage: only the student's own text
         if s.hasPrefix("---"), let end = s.range(of: "\n---", range: s.index(s.startIndex, offsetBy: 3)..<s.endIndex) {
             s = String(s[end.upperBound...])
         }

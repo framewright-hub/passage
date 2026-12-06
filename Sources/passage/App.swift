@@ -197,6 +197,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
 
         let env0 = ProcessInfo.processInfo.environment
         lib.start()
+        LiteratureNotes.shared.start(lib: lib)
         SampleLibrary.upgradeIfNeeded(lib: lib)
         if env0["PASSAGE_SHOW"] == nil && env0["PASSAGE_WINDOW_SECTION"] == nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { Setup.shared.openOnFirstLaunch(lib: self.lib) }
@@ -261,6 +262,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
                                     d.insert(" after")
                                     FileHandle.standardError.write("AFTER\n\(d.text)\n".data(using: .utf8)!)
                                 }
+                            }
+                        }
+                    case "litnote":   // used for testing: write the note for PASSAGE_NOTE_KEY into PASSAGE_NOTES_DIR
+                        let notes = LiteratureNotes.shared
+                        if let dir = env["PASSAGE_NOTES_DIR"] { notes.folder = dir }
+                        m.section = .all
+                        if let d = self.lib.docs.first(where: { $0.citekey == env["PASSAGE_NOTE_KEY"] }) {
+                            m.selectedDoc = d.id
+                            notes.write(d, lib: self.lib) { o in
+                                FileHandle.standardError.write("LITNOTE \(o)\n".data(using: .utf8)!)
+                                LiteratureNotes.report(o, model: m)
                             }
                         }
                     case "ask":

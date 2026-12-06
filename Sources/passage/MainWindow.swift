@@ -764,11 +764,19 @@ struct DocDetail: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 6) {
                     if !doc.isNote {
-                        Button {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(lib.citation(doc), forType: .string)
-                            model.show(flash: "Citation copied")
-                        } label: { Label("Copy Citation", systemImage: "text.badge.checkmark") }
+                        HStack(spacing: 6) {
+                            if !doc.citekey.isEmpty {
+                                Button {
+                                    LiteratureNotes.shared.write(doc, lib: lib) { LiteratureNotes.report($0, model: model) }
+                                } label: { Label("Literature Note", systemImage: "note.text.badge.plus") }
+                                    .help("Write or update this paper's note in your notes folder (an Obsidian vault): reference, links, reading status, matrix and highlights")
+                            }
+                            Button {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(lib.citation(doc), forType: .string)
+                                model.show(flash: "Citation copied")
+                            } label: { Label("Copy Citation", systemImage: "text.badge.checkmark") }
+                        }
                     }
                     HStack {
                         if !doc.isNote && !doc.citekey.isEmpty {

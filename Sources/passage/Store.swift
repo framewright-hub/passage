@@ -173,6 +173,14 @@ extension Store {
         return out
     }
 
+    /// Zotero attachment keys by document, for zotero://open-pdf links in literature notes.
+    func zoteroKeys() throws -> [Int64: String] {
+        let s = try db.prepare("SELECT id, zkey FROM docs WHERE zkey IS NOT NULL AND zkey != ''")
+        var out: [Int64: String] = [:]
+        while s.step() { out[s.int(0)] = s.string(1) }
+        return out
+    }
+
     /// Highlights and comments from Zotero or the PDFs themselves, grouped by document.
     func annotations() throws -> [Hit] {
         let s = try db.prepare("SELECT \(Store.hitColumns) FROM chunks c JOIN docs d ON d.id = c.doc_id " +

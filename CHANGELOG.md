@@ -4,6 +4,7 @@
 
 - passage:// links: open a paper on a given page, run a search or add a paper to the reading list from Obsidian, Word, Calendar, Reminders or the Open URLs action in Shortcuts. A link button next to each passage and paper copies one.
 - The document list scrolls to a paper opened from outside it.
+- Literature notes for Obsidian: one Markdown note per paper with the reference, links to the page in Passage and Zotero, reading status, matrix row and highlights. Existing notes are kept up to date; the student's own properties and text are never changed, and a file Passage did not write is never overwritten.
 
 ## 0.2.0
 

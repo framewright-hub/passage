@@ -36,6 +36,7 @@ https://github.com/user-attachments/assets/b646c6f3-47f4-4e3e-b840-e30adbd1bdba
 | **Dashboard** | Drafts with progress and deadlines, the reading plan, which papers your drafts rely on and which you have not used yet. |
 | **Reading list and literature matrix** | A status and a due date per paper, with a reminder on the day. Sample, method and findings side by side, with CSV export. |
 | **AI helper (optional, off by default)** | Answers questions only from your own passages and shows the source of each statement. It can run on your Mac, use a ChatGPT or Claude plan you already have, or an API key. |
+| **Literature notes for Obsidian** | One Markdown note per paper in your vault: the APA reference, links back to the page in Passage and Zotero, reading status, matrix row and every highlight with its page. Notes stay up to date; your own text below the Passage part is never changed. |
 | **Claude and ChatGPT** | A local MCP server lets Claude Desktop, the ChatGPT desktop app and Codex search your library and quote it with page numbers. |
 | **Sample library** | Ten made-up papers, notes, two drafts and a reading plan, with seven things to try. One click adds it, one click removes all of it. |
 
@@ -114,6 +115,7 @@ The [installation guide](docs/INSTALL.md) covers the first steps, permissions, u
 | `passage://add-reading?key=smith2021&due=2026-12-20` | Puts the paper on the reading list (due date optional) |
 
   A link only opens, searches or changes the reading list; it cannot open other files, delete or send anything.
+- **Literature notes**: choose your Obsidian vault (or any folder) in Settings, Library, then press Literature Note on a paper. The note is named after the citation key, for example `smith2021.md`, and you can move it anywhere in the vault. Passage writes its part between `<!-- passage:start` and `<!-- passage:end -->` and its own properties (title, authors, year, citekey, doi, journal, reading-status, due, passage, zotero); your own properties, tags and text are kept. It never writes over a note it did not make. If the vault is also your notes folder, only your own text is searched, so highlights are not found twice.
 - **Drafts**: citations use the Pandoc form, so the same file works with Pandoc, Quarto or Zettlr: `[@key, p. 5]`, `[@a; @b]`, `@key [p. 5]`. Drafts are Markdown files in a folder you can open with any editor.
 
 Command line (the same binary as the app):

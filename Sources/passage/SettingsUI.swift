@@ -301,6 +301,7 @@ struct SettingsPage: View {
 struct LibrarySettings: View {
     @ObservedObject var lib: Library
     @ObservedObject var drafts = Drafts.shared
+    @ObservedObject var notes = LiteratureNotes.shared
 
     var body: some View {
         SwiftUI.Section("Where your reading is") {
@@ -340,6 +341,27 @@ struct LibrarySettings: View {
                     }
                     .controlSize(.small).padding(.top, 2)
                 }
+            }
+            OptionCard(icon: "note.text.badge.plus", title: "Literature notes for Obsidian",
+                       subtitle: "One Markdown note per paper, written when you press Literature Note on a paper: reference, links back to Passage and Zotero, reading status, matrix and highlights with their pages. Your own text below the Passage part is never changed.",
+                       done: notes.folder != nil, minHeight: 128) {
+                Text(notes.folder.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "No folder chosen: choose your Obsidian vault or a folder in it")
+                    .font(.caption).foregroundStyle(notes.folder == nil ? .secondary : .primary)
+                    .lineLimit(1).truncationMode(.middle).help(notes.folder ?? "")
+                HStack(spacing: 6) {
+                    Button(notes.folder == nil ? "Choose…" : "Change…") { notes.chooseFolder() }
+                    if notes.folder != nil {
+                        Button("Update Notes Now") { notes.updateAll(lib: lib) }
+                        Button("Remove", role: .destructive) { notes.forgetFolder() }
+                            .help("Passage stops writing to this folder. The notes stay where they are.")
+                    }
+                }
+                .controlSize(.small).padding(.top, 2)
+                if notes.folder != nil {
+                    Toggle("Keep existing notes up to date when highlights, the reading list or the matrix change", isOn: $notes.keepUpdated)
+                        .font(.caption).toggleStyle(.checkbox)
+                }
+                if !notes.status.isEmpty { Text(notes.status).font(.caption).foregroundStyle(.secondary) }
             }
         }
     }
