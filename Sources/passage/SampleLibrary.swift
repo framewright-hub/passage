@@ -220,7 +220,7 @@ enum SampleLibrary {
     static var isInstalled: Bool { Library.shared.pdfFolder?.hasSuffix("/\(folderName)/Papers") ?? false }
 
     /// Bumped when the sample content changes, so people already using the sample get the new papers and drafts.
-    static let version = 2
+    static let version = 3
     static func upgradeIfNeeded(lib: Library) {
         guard isInstalled, UserDefaults.standard.integer(forKey: "sample.version") < version else { return }
         install(lib: lib)
