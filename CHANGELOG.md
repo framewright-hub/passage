@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- Highlights: fixes the layout of 0.4.2, where the sidebar and the buttons could be pushed out of the window. The PDF preview is now as tall as the window leaves room for and scrolls with the card.
+
 ## 0.4.2
 
 - Highlights: the PDF preview fills the height of the window under the highlight card.
