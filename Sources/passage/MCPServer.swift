@@ -49,7 +49,8 @@ final class MCPServer {
 
     private func send(_ obj: [String: Any]) {
         guard let d = try? JSONSerialization.data(withJSONObject: obj, options: [.withoutEscapingSlashes]) else { return }
-        FileHandle.standardOutput.write(d + Data("\n".utf8))
+        // the client has gone away: stop instead of failing on every later write
+        do { try FileHandle.standardOutput.write(contentsOf: d + Data("\n".utf8)) } catch { exit(0) }
     }
 
     func handle(_ method: String, _ params: [String: Any]) throws -> Any {
@@ -213,7 +214,12 @@ final class MCPServer {
     }
 
     func call(_ name: String, _ a: [String: Any]) throws -> (String, [String: Any]?) {
-        func int(_ k: String) -> Int? { (a[k] as? Int) ?? (a[k] as? Double).map(Int.init) ?? (a[k] as? String).flatMap(Int.init) }
+        // a number far outside Int (1e300) or not finite must be refused, not crash the server
+        func int(_ k: String) -> Int? {
+            if let n = a[k] as? Int { return n }
+            if let d = a[k] as? Double { return d.isFinite && abs(d) < 1e15 ? Int(d) : nil }
+            return (a[k] as? String).flatMap(Int.init)
+        }
         switch name {
         case "search_library":
             guard let q = a["query"] as? String, q.trimmingCharacters(in: .whitespaces).count >= 3 else {
@@ -230,7 +236,8 @@ final class MCPServer {
             guard let id = int("id") else { throw RPCError(code: -32602, message: "id is required") }
             let ctx = max(0, min(int("context") ?? 1, 5))
             let (h, docID) = try passage(Int64(id))
-            let all = try openStore().passages(docID: docID).filter { $0.kind == h.kind }
+            var all = try openStore().passages(docID: docID).filter { $0.kind == h.kind }
+            if all.isEmpty { all = [h] }
             let i = all.firstIndex { $0.chunkID == h.chunkID } ?? 0
             let around = Array(all[max(0, i - ctx)...min(all.count - 1, i + ctx)])
             let text = around.map { ($0.chunkID == h.chunkID ? ">> " : "") + render($0) }.joined(separator: "\n\n")
@@ -250,7 +257,7 @@ final class MCPServer {
             return (out, ["citation": out])
 
         case "reference_list":
-            let keys = (a["citekeys"] as? [String]) ?? []
+            let keys = Array(((a["citekeys"] as? [String]) ?? []).prefix(500))
             let refs = references()
             var lines: [String] = [], missing: [String] = []
             let known = keys.compactMap { refs[$0] }.sorted { ($0.authors.first?.family ?? $0.title).lowercased() < ($1.authors.first?.family ?? $1.title).lowercased() }

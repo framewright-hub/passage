@@ -82,15 +82,23 @@ enum Extract {
         var inReferences = false
 
         // scanned pages: render one by one (PDFKit is not thread safe), recognise text in parallel
-        var images: [(Int, CGImage)] = []
-        for pi in 0..<doc.pageCount {
-            if let page = doc.page(at: pi), needsOCR(page), let img = render(page) { images.append((pi, img)) }
-        }
+        // A rendered page takes 20 to 30 MB, so pages are handled a few at a time: a scanned book of 500 pages
+        // would otherwise need more than 10 GB before the first page is read.
         var ocrText: [Int: String] = [:]
         let lock = NSLock()
-        DispatchQueue.concurrentPerform(iterations: images.count) { i in
-            let text = recognize(images[i].1)
-            lock.lock(); ocrText[images[i].0] = text; lock.unlock()
+        let scanned = (0..<doc.pageCount).filter { pi in doc.page(at: pi).map(needsOCR) ?? false }
+        let batch = max(2, min(8, ProcessInfo.processInfo.activeProcessorCount))
+        for start in stride(from: 0, to: scanned.count, by: batch) {
+            autoreleasepool {
+                var images: [(Int, CGImage)] = []
+                for pi in scanned[start..<min(start + batch, scanned.count)] {
+                    if let page = doc.page(at: pi), let img = render(page) { images.append((pi, img)) }
+                }
+                DispatchQueue.concurrentPerform(iterations: images.count) { i in
+                    let text = recognize(images[i].1)
+                    lock.lock(); ocrText[images[i].0] = text; lock.unlock()
+                }
+            }
         }
 
         for pi in 0..<doc.pageCount {

@@ -98,7 +98,7 @@ struct AskDetail: View {
 
     /// [2] in the answer becomes [2: Smith et al., 2021, p. 4] so the source is visible inline.
     func answerText(_ r: AskRecord) -> AttributedString {
-        var out = (try? AttributedString(markdown: r.answer, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(r.answer)
+        var out = ((try? AttributedString(markdown: r.answer, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(r.answer)).withoutLinks()
         for s in r.sources.reversed() {
             while let range = out.range(of: "[\(s.n)]") {
                 var rep = AttributedString("[\(s.n)]")

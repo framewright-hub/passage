@@ -246,6 +246,7 @@ enum SampleLibrary {
         lib.notesFolder = installed.appendingPathComponent("Notes").path
         // the sample drafts go to the drafts folder so they open in the editor; dates are set to today
         let long = Date().formatted(date: .long, time: .omitted)
+        var added = d.stringArray(forKey: "sample.draftsAdded") ?? []
         for draft in (try? fm.contentsOfDirectory(at: installed.appendingPathComponent("Drafts"), includingPropertiesForKeys: nil)) ?? [] {
             let target = Drafts.shared.folder.appendingPathComponent(draft.lastPathComponent)
             guard !fm.fileExists(atPath: target.path), var text = try? String(contentsOf: draft, encoding: .utf8) else { continue }
@@ -255,8 +256,12 @@ enum SampleLibrary {
                 let n = Int((text as NSString).substring(with: m.range(at: 1))) ?? 14
                 text = (text as NSString).replacingCharacters(in: m.range, with: Drafts.isoDate(Calendar.current.date(byAdding: .day, value: n, to: Date())!))
             }
-            try? text.write(to: target, atomically: true, encoding: .utf8)
+            if (try? text.write(to: target, atomically: true, encoding: .utf8)) != nil, !added.contains(draft.lastPathComponent) {
+                added.append(draft.lastPathComponent)
+            }
         }
+        // only the drafts the sample really added are removed with it; a draft of the student's own with the same name stays
+        d.set(added, forKey: "sample.draftsAdded")
         Drafts.shared.refresh()
         seedStudy()
         d.set(true, forKey: "sample.tourVisible")
@@ -294,10 +299,12 @@ enum SampleLibrary {
         for k in d.stringArray(forKey: "sample.studyKeys") ?? [] { entries[k] = nil }
         Study.shared.entries = entries
         d.removeObject(forKey: "sample.studyKeys"); d.removeObject(forKey: "sample.tourVisible"); d.removeObject(forKey: "sample.tourDone")
-        for name in draftNames {
-            let u = Drafts.shared.folder.appendingPathComponent(name)
+        // a sample installed by an earlier version kept no list; then the bundled names are used, as before
+        for name in d.stringArray(forKey: "sample.draftsAdded") ?? draftNames {
+            let u = Drafts.shared.folder.appendingPathComponent((name as NSString).lastPathComponent)
             if FileManager.default.fileExists(atPath: u.path) { Drafts.shared.delete(u) }
         }
+        d.removeObject(forKey: "sample.draftsAdded")
         lib.pdfFolder = nil; lib.notesFolder = nil
         for k in ["pdfFolder", "notesFolder"] {
             d.set(d.data(forKey: "sample.bookmark.\(k)"), forKey: "bookmark.\(k)")

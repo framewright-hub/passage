@@ -33,16 +33,17 @@ enum Latex {
         case "web": type = "online"
         default: type = "misc"
         }
-        if let y = r.year { fields.append(("year", y)) }
+        if let y = r.year { fields.append(("year", escape(y))) }
         if let v = r.volume { fields.append(("volume", escape(v))) }
         if let i = r.issue { fields.append(("number", escape(i))) }
         if let p = r.pages {
-            fields.append(("pages", p.replacingOccurrences(of: "\u{2013}", with: "--").replacingOccurrences(of: #"(?<!-)-(?!-)"#, with: "--", options: .regularExpression)))
+            fields.append(("pages", escape(p).replacingOccurrences(of: "\u{2013}", with: "--").replacingOccurrences(of: #"(?<!-)-(?!-)"#, with: "--", options: .regularExpression)))
         }
         if let p = r.publisher, !["report", "thesis"].contains(r.type) { fields.append(("publisher", escape(p))) }
         if let e = r.edition, !e.isEmpty, e != "1" { fields.append(("edition", escape(e))) }
-        if let d = Crossref.bareDOI(r.doi) { fields.append(("doi", d)) }
-        else if let u = r.url, !u.isEmpty { fields.append(("url", u)) }
+        // DOI and URL are verbatim fields (no escaping), so they may not hold what would end the field or start a command
+        if let d = Crossref.bareDOI(r.doi) { fields.append(("doi", verbatim(d))) }
+        else if let u = r.url, !u.isEmpty { fields.append(("url", verbatim(u))) }
         let filled = fields.filter { !$0.1.trimmingCharacters(in: .whitespaces).isEmpty && $0.1 != "{}" }
         return "@\(type){\(bibKey(r.key)),\n" + filled.map { "  \($0.0) = {\($0.1)}" }.joined(separator: ",\n") + "\n}\n"
     }
@@ -61,8 +62,11 @@ enum Latex {
         return out + "\n" + full.map(bibEntry).joined(separator: "\n")
     }
 
-    /// BibTeX keys cannot hold spaces, commas or braces.
-    static func bibKey(_ k: String) -> String { k.replacingOccurrences(of: #"[\s,{}%#"]"#, with: "", options: .regularExpression) }
+    /// BibTeX keys cannot hold spaces, commas or braces; a backslash, tilde, dollar, ampersand or caret would be read as LaTeX.
+    static func bibKey(_ k: String) -> String { k.replacingOccurrences(of: #"[\s,{}%#"\\~$&^]"#, with: "", options: .regularExpression) }
+
+    /// For verbatim fields: braces, backslashes and white space removed.
+    static func verbatim(_ s: String) -> String { s.replacingOccurrences(of: #"[{}\\\s]"#, with: "", options: .regularExpression) }
 
     // MARK: escaping
 
@@ -157,7 +161,8 @@ enum Latex {
     static func inline(_ s: String) -> String {
         var tokens: [String] = []
         func hold(_ latex: String) -> String { tokens.append(latex); return "\u{E000}\(tokens.count - 1)\u{E001}" }
-        var t = s
+        // the two private-use characters mark held tokens; pasted text that happens to contain them must not be read as one
+        var t = s.replacingOccurrences(of: "\u{E000}", with: "").replacingOccurrences(of: "\u{E001}", with: "")
         // parenthetical citations, several works possible
         let paren = try! NSRegularExpression(pattern: #"\[(-?@[^\]]+)\]"#)
         for m in paren.matches(in: t, range: NSRange(t.startIndex..., in: t)).reversed() {
@@ -205,8 +210,8 @@ enum Latex {
         var out = escapeKeeping(t)
         // tokens can hold other tokens (a citation inside bold), so resolve until none is left
         while let r = out.range(of: #"\x{E000}(\d+)\x{E001}"#, options: .regularExpression) {
-            let n = Int(out[r].dropFirst().dropLast())!
-            out.replaceSubrange(r, with: tokens[n])
+            let n = Int(out[r].dropFirst().dropLast()) ?? -1
+            out.replaceSubrange(r, with: tokens.indices.contains(n) ? tokens[n] : "")
         }
         return out
     }

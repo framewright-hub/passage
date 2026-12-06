@@ -13,7 +13,7 @@ enum MCPInstall {
     static var claudeJSON: String {
         """
         "passage": {
-          "command": "\(command)",
+          "command": "\(tomlEscaped(command))",
           "args": ["mcp"]
         }
         """
@@ -21,9 +21,15 @@ enum MCPInstall {
     static var codexTOML: String {
         """
         [mcp_servers.passage]
-        command = "\(command)"
+        command = "\(tomlEscaped(command))"
         args = ["mcp"]
         """
+    }
+
+    /// The path inside a TOML basic string: a folder name with a quote or backslash must not end the string early.
+    static func tomlEscaped(_ s: String) -> String {
+        s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+            .components(separatedBy: .newlines).joined(separator: " ")
     }
 
     /// The app may be started from a build folder or a download; configs should point at /Applications.

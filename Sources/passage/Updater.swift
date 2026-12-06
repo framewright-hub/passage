@@ -69,7 +69,7 @@ final class Updater: ObservableObject {
                 let assets = (json["assets"] as? [[String: Any]]) ?? []
                 func asset(_ suffix: String) -> URL? {
                     assets.first { ($0["name"] as? String)?.hasSuffix(suffix) == true }
-                        .flatMap { $0["browser_download_url"] as? String }.flatMap(URL.init(string:))
+                        .flatMap { $0["browser_download_url"] as? String }.flatMap(URL.init(string:)).flatMap { isReleaseAsset($0) ? $0 : nil }
                 }
                 found = ReleaseInfo(version: tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV ")),
                                     notes: (json["body"] as? String) ?? "", zipURL: asset(".zip"), checksumURL: asset(".zip.sha256"))
@@ -77,6 +77,12 @@ final class Updater: ObservableObject {
             else { message = "The answer from GitHub could not be read." }
             DispatchQueue.main.async { completion(found, message) }
         }.resume()
+    }
+
+    /// Only https downloads from this repository's releases on github.com are accepted, whatever the answer names.
+    static func isReleaseAsset(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https" && url.host?.lowercased() == "github.com"
+            && url.path.hasPrefix("/\(repository)/releases/download/") && !url.path.contains("/../")
     }
 
     /// Manual checks report every outcome; automatic ones stay quiet unless a newer version exists.
@@ -136,7 +142,9 @@ final class Updater: ObservableObject {
         guard fm.isWritableFile(atPath: target.deletingLastPathComponent().path) else {
             return "The folder that holds Passage cannot be changed by this account. Download the update from the release page."
         }
-        guard let zipURL = release.zipURL, let checksumURL = release.checksumURL else { return "This release has no download for the app." }
+        guard let zipURL = release.zipURL, let checksumURL = release.checksumURL, isReleaseAsset(zipURL), isReleaseAsset(checksumURL) else {
+            return "This release has no download for the app."
+        }
         guard let work = try? fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true) else {
             return "Could not create a temporary folder."
         }
@@ -144,7 +152,7 @@ final class Updater: ObservableObject {
         defer { if !keepWork { try? fm.removeItem(at: work) } }
 
         progress(.downloading)
-        guard let zipData = fetch(zipURL), let sumData = fetch(checksumURL), let sumText = String(data: sumData, encoding: .utf8) else {
+        guard let zipData = fetch(zipURL), let sumData = fetch(checksumURL), sumData.count < 4096, let sumText = String(data: sumData, encoding: .utf8) else {
             return "The download failed. Check the connection and try again."
         }
         progress(.verifying)
@@ -156,6 +164,8 @@ final class Updater: ObservableObject {
             return "The download could not be unpacked."
         }
         let fresh = work.appendingPathComponent("Passage.app")
+        let kind = try? fresh.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard kind?.isDirectory == true, kind?.isSymbolicLink != true else { return "The download is not a newer Passage." }
         guard let info = NSDictionary(contentsOf: fresh.appendingPathComponent("Contents/Info.plist")),
               info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
               let version = info["CFBundleShortVersionString"] as? String, isNewer(version, than: appVersion) else {
@@ -223,6 +233,17 @@ final class Updater: ObservableObject {
     }
 }
 
+extension AttributedString {
+    /// The same text with nothing to click. Text that comes from outside (an AI answer written from PDF passages,
+    /// release notes) may carry Markdown links; showing them as plain text keeps a click from opening a web page
+    /// or another app the student did not choose.
+    func withoutLinks() -> AttributedString {
+        var out = self
+        for run in out.runs where run.link != nil { out[run.range].link = nil }
+        return out
+    }
+}
+
 /// Release notes as written on GitHub: headings, bullets and paragraphs. The checksum line is left out.
 struct ReleaseNotes: View {
     let text: String
@@ -231,7 +252,7 @@ struct ReleaseNotes: View {
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.contains("SHA-256") }
     }
     private func inline(_ s: String) -> AttributedString {
-        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+        ((try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)).withoutLinks()
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {

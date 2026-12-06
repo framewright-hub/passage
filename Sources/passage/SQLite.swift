@@ -12,9 +12,13 @@ final class DB {
 
     init(path: String, readOnly: Bool = false) throws {
         let flags = readOnly ? SQLITE_OPEN_READONLY : (SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)
-        if sqlite3_open_v2(path, &handle, flags | SQLITE_OPEN_URI, nil) != SQLITE_OK {
-            throw SQLiteError(description: "cannot open \(path): \(String(cString: sqlite3_errmsg(handle)))")
+        if sqlite3_open_v2(path, &handle, flags, nil) != SQLITE_OK {
+            let message = String(cString: sqlite3_errmsg(handle))
+            sqlite3_close(handle); handle = nil
+            throw SQLiteError(description: "cannot open \(path): \(message)")
         }
+        // the indexer writes while the window and the MCP server read: wait a moment instead of failing with "busy"
+        sqlite3_busy_timeout(handle, 5000)
     }
 
     deinit { sqlite3_close(handle) }

@@ -144,12 +144,16 @@ enum LiteratureNote {
     }
 
     static func quoteLines(_ s: String) -> [String] {
-        s.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines).map { "> " + $0 }
+        plain(s).trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines).map { "> " + $0 }
     }
 
     static func oneLine(_ s: String) -> String {
-        s.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+        plain(s).components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
     }
+
+    /// Text from a paper (a title, a highlight, a comment) with HTML comments opened up, so it can never be read
+    /// as the marker that ends Passage's part of the note.
+    static func plain(_ s: String) -> String { s.replacingOccurrences(of: "<!--", with: "<! --") }
 
     /// A YAML string in double quotes, safe for any title.
     static func yaml(_ s: String) -> String {

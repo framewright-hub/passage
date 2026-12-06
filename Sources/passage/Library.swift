@@ -152,8 +152,12 @@ final class Library: ObservableObject {
         if p.runModal() == .OK, let u = p.url { Access.remember(u, key: "bibFile"); bibFile = u.path }
     }
 
+    /// set when a source changed while an update was running: the update then runs once more with the new sources
+    private var indexAgain = false
+
     func startIndexing() {
-        guard !indexing, let embedder else { return }
+        guard let embedder else { return }
+        if indexing { indexAgain = true; return }
         let pdfs = pdfFolder.map { URL(fileURLWithPath: $0) }
         let zotero = zoteroDir.map { URL(fileURLWithPath: $0) }
         let notes = notesFolder.map { URL(fileURLWithPath: $0) }
@@ -178,6 +182,7 @@ final class Library: ObservableObject {
                 self.indexing = false
                 self.lastSummary = summary
                 self.lastUpdated = Date()
+                if self.indexAgain { self.indexAgain = false; self.startIndexing() }
             }
         }
     }

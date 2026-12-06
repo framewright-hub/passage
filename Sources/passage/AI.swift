@@ -244,15 +244,30 @@ struct AIClient {
     // MARK: OpenAI-compatible APIs and local servers
 
     func endpoint() throws -> String {
-        let b = provider == .custom ? (baseURL ?? "") : (provider.baseURL ?? "")
+        let b = (provider == .custom ? (baseURL ?? "") : (provider.baseURL ?? "")).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !b.isEmpty else { throw AIError.notConfigured("Enter the server address in Settings > AI Helper.") }
+        if let problem = Self.addressProblem(b) { throw AIError.notConfigured(problem) }
         return b.hasSuffix("/") ? String(b.dropLast()) : b
+    }
+
+    /// Why a server address cannot be used, or nil. The API key and the passages travel to this address, so it
+    /// must be https; plain http is accepted only for a server on this Mac (Ollama, LM Studio, a local gateway).
+    static func addressProblem(_ address: String) -> String? {
+        guard let c = URLComponents(string: address), let scheme = c.scheme?.lowercased(), let host = c.host?.lowercased(), !host.isEmpty,
+              c.user == nil, c.password == nil else {
+            return "The server address is not a web address. It should look like https://example.edu/v1."
+        }
+        if scheme == "https" { return nil }
+        let local = ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host)
+        if scheme == "http" && local { return nil }
+        return "The server address must start with https://, so your key and passages are encrypted on the way. Plain http is accepted only for a server on this Mac (localhost)."
     }
 
     private func openAICompatible(system: String, prompt: String) async throws -> String {
         let base = try endpoint()
         guard !model.isEmpty else { throw AIError.notConfigured("Choose a model in Settings > AI Helper.") }
-        var r = URLRequest(url: URL(string: base + "/chat/completions")!)
+        guard let url = URL(string: base + "/chat/completions") else { throw AIError.notConfigured("The server address is not a web address.") }
+        var r = URLRequest(url: url)
         r.httpMethod = "POST"
         r.timeoutInterval = provider.method == .onMac ? 600 : 300
         if provider.needsKey {
@@ -364,8 +379,9 @@ struct AIClient {
             return ((o["data"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }
         case .codex:
             // the catalog of models this ChatGPT account may use; models marked for listing come first
+            let dir = scratchDir(); defer { try? FileManager.default.removeItem(at: dir) }
             guard let tool = findTool("codex"),
-                  let (code, out, _) = try? await run(tool, ["debug", "models"], input: "", cwd: scratchDir(), timeout: 30), code == 0,
+                  let (code, out, _) = try? await run(tool, ["debug", "models"], input: "", cwd: dir, timeout: 30), code == 0,
                   let o = try? JSONSerialization.jsonObject(with: Data(out.utf8)) as? [String: Any] else { return [] }
             let items = (o["models"] as? [[String: Any]]) ?? []
             let skip = ["review", "reserve", "embedding"]
@@ -378,8 +394,8 @@ struct AIClient {
         case .apple, .off:
             return []
         default:
-            let base = p == .custom ? (baseURL ?? "") : (p.baseURL ?? "")
-            guard !base.isEmpty else { return [] }
+            let base = (p == .custom ? (baseURL ?? "") : (p.baseURL ?? "")).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !base.isEmpty, addressProblem(base) == nil else { return [] }   // never send a key to an address chat would refuse
             let key = p.needsKey ? Keychain.get(p.rawValue) : nil
             if p.needsKey && key == nil && p != .openrouter { return [] }
             guard let d = try? await get((base.hasSuffix("/") ? String(base.dropLast()) : base) + "/models", key: key),
@@ -398,7 +414,8 @@ struct AIClient {
     }
 
     static func get(_ url: String, key: String?, headers: [String: String] = [:]) async throws -> Data {
-        var r = URLRequest(url: URL(string: url)!)
+        guard let address = URL(string: url) else { throw AIError.failed("address") }
+        var r = URLRequest(url: address)
         r.timeoutInterval = 8
         if let key { r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
         for (k, v) in headers { r.setValue(v, forHTTPHeaderField: k) }
@@ -436,12 +453,15 @@ struct AIClient {
                 do { try p.run() } catch { cont.resume(throwing: AIError.failed("Cannot start \(tool): \(error.localizedDescription)")); return }
                 let timer = DispatchWorkItem { if p.isRunning { p.terminate() } }
                 DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
-                inPipe.fileHandleForWriting.write(Data(input.utf8))
-                try? inPipe.fileHandleForWriting.close()
                 var out = Data(), err = Data()
                 let g = DispatchGroup()
                 g.enter(); DispatchQueue.global().async { out = outPipe.fileHandleForReading.readDataToEndOfFile(); g.leave() }
                 g.enter(); DispatchQueue.global().async { err = errPipe.fileHandleForReading.readDataToEndOfFile(); g.leave() }
+                // The program may quit before it has read its input (not signed in, an option it does not know).
+                // Writing to the closed pipe must fail quietly, not end Passage (SIGPIPE is ignored, see main.swift);
+                // the output is read at the same time, so a long prompt cannot block against a full pipe.
+                try? inPipe.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+                try? inPipe.fileHandleForWriting.close()
                 g.wait(); p.waitUntilExit(); timer.cancel()
                 cont.resume(returning: (p.terminationStatus, String(decoding: out, as: UTF8.self), String(decoding: err, as: UTF8.self)))
             }
@@ -460,14 +480,15 @@ struct AIClient {
         guard let tool = findTool(name) else {
             return (false, p == .codex ? "Codex is not installed." : "Claude Code is not installed.")
         }
+        let dir = scratchDir(); defer { try? FileManager.default.removeItem(at: dir) }
         if p == .codex {
-            let (code, out, err) = (try? await run(tool, ["login", "status"], input: "", cwd: scratchDir(), timeout: 20)) ?? (1, "", "")
+            let (code, out, err) = (try? await run(tool, ["login", "status"], input: "", cwd: dir, timeout: 20)) ?? (1, "", "")
             let text = (out + err).lowercased()
             if code == 0 && !text.contains("not logged") { return (true, "Signed in to Codex.") }
             return (false, "Codex is installed but not signed in. Run `codex login` in Terminal.")
         }
         // Claude Code reports its sign-in as JSON
-        let (_, out, _) = (try? await run(tool, ["auth", "status", "--json"], input: "", cwd: scratchDir(), timeout: 20)) ?? (1, "", "")
+        let (_, out, _) = (try? await run(tool, ["auth", "status", "--json"], input: "", cwd: dir, timeout: 20)) ?? (1, "", "")
         if let start = out.firstIndex(of: "{"), let end = out.lastIndex(of: "}"),
            let o = try? JSONSerialization.jsonObject(with: Data(out[start...end].utf8)) as? [String: Any],
            let logged = o["loggedIn"] as? Bool {
@@ -505,6 +526,12 @@ struct AIClient {
         return "\(p.label) stopped: \(line)"
     }
 
+    /// True when an older version of the program refused an option it does not know yet.
+    static func unknownOption(_ output: String) -> Bool {
+        let l = output.lowercased()
+        return l.contains("unknown option") || l.contains("unexpected argument") || l.contains("unrecognized option") || l.contains("unknown argument")
+    }
+
     private func claudeCode(system: String, prompt: String) async throws -> String {
         guard let tool = Self.findTool("claude") else {
             throw AIError.notConfigured("Claude Code is not installed. Install it, sign in once in Terminal with `claude`, then try again.")
@@ -512,7 +539,14 @@ struct AIClient {
         let dir = Self.scratchDir(); defer { try? FileManager.default.removeItem(at: dir) }
         var args = ["-p", "--output-format", "text", "--tools", "", "--system-prompt", system, "--no-session-persistence"]
         if !model.isEmpty { args += ["--model", model] }
-        let (code, out, err) = try await Self.run(tool, args, input: prompt, cwd: dir)
+        // Passages come from PDFs anyone may have written, so the program gets no tools at all and none of the
+        // user's own Claude Code setup: --safe-mode leaves out their CLAUDE.md, hooks, plugins and MCP servers
+        // (the sign-in is kept), --strict-mcp-config the MCP servers on versions without safe mode.
+        var (code, out, err): (Int32, String, String) = (1, "", "")
+        for extra in [["--safe-mode", "--strict-mcp-config"], ["--strict-mcp-config"], []] {
+            (code, out, err) = try await Self.run(tool, args + extra, input: prompt, cwd: dir)
+            if code == 0 || !Self.unknownOption(out + err) { break }
+        }
         guard code == 0 else { throw AIError.failed(Self.explainPlan(.claudeCode, out + "\n" + err, model: model)) }
         return out.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -529,7 +563,10 @@ struct AIClient {
         var m = model
         if m.isEmpty { m = await Self.models(for: .codex).first ?? "" }
         if !m.isEmpty { args += ["-m", m] }
-        let (code, out, err) = try await Self.run(tool, args, input: system + "\n\n" + prompt, cwd: dir)
+        // Passages come from PDFs anyone may have written. --ignore-user-config keeps the MCP servers and other
+        // tools of the user's own Codex settings out of this run (the sign-in is kept); the sandbox stays read-only.
+        var (code, out, err) = try await Self.run(tool, args + ["--ignore-user-config"], input: system + "\n\n" + prompt, cwd: dir)
+        if code != 0, Self.unknownOption(out + err) { (code, out, err) = try await Self.run(tool, args, input: system + "\n\n" + prompt, cwd: dir) }
         guard code == 0, let text = try? String(contentsOf: answer, encoding: .utf8) else {
             throw AIError.failed(Self.explainPlan(.codex, out + "\n" + err, model: m))
         }

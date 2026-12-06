@@ -19,6 +19,10 @@ passage: find a half-remembered passage in your papers and cite it (local, no cl
   --zotero DIR  Zotero data directory (contains zotero.sqlite and storage/); read only
 """
 
+// A program Passage writes to (Claude Code, Codex, an MCP client) may quit first. Without this the write
+// would end Passage with SIGPIPE; with it the write fails and is handled where it happens.
+signal(SIGPIPE, SIG_IGN)
+
 var args = Array(CommandLine.arguments.dropFirst())
 func option(_ name: String) -> String? {
     guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
@@ -173,6 +177,70 @@ do {
         let okBlock = !block.contains("\u{201C}") && block.hasSuffix("end. (Smith, 2021, p. 4)")
         print(okBlock ? "ok   " : "FAIL ", "block quote of 46 words: no quotation marks, citation after the period"); if okBlock { ok += 1 }
         print("\(ok)/\(cases.count + 2) passed")
+
+    case "security-selftest":   // checks the input handling that keeps outside data (links, PDFs, servers, AI answers) harmless
+        var passed = 0, failed = 0
+        func check(_ name: String, _ ok: Bool) { print(ok ? "ok   " : "FAIL ", name); if ok { passed += 1 } else { failed += 1 } }
+        // AI server addresses: the key travels there
+        check("https server accepted", AIClient.addressProblem("https://example.edu/v1") == nil)
+        check("http on this Mac accepted", AIClient.addressProblem("http://localhost:11434/v1") == nil && AIClient.addressProblem("http://127.0.0.1:1234/v1") == nil)
+        check("plain http elsewhere refused", AIClient.addressProblem("http://example.edu/v1") != nil)
+        check("address with a password refused", AIClient.addressProblem("https://user:secret@example.edu/v1") != nil)
+        check("not an address refused", AIClient.addressProblem("example edu") != nil && AIClient.addressProblem("file:///etc/passwd") != nil)
+        check("custom provider refuses http before sending", (try? AIClient(provider: .custom, model: "m", baseURL: "http://example.edu/v1").endpoint()) == nil)
+        // updates: only this repository's release files
+        check("release asset accepted", Updater.isReleaseAsset(URL(string: "https://github.com/framewright-hub/passage/releases/download/v9.9.9/Passage-9.9.9.zip")!))
+        check("other host refused", !Updater.isReleaseAsset(URL(string: "https://example.com/framewright-hub/passage/releases/download/v9/Passage.zip")!))
+        check("other repository refused", !Updater.isReleaseAsset(URL(string: "https://github.com/someone/passage/releases/download/v9/Passage.zip")!))
+        check("http download refused", !Updater.isReleaseAsset(URL(string: "http://github.com/framewright-hub/passage/releases/download/v9/Passage.zip")!))
+        check("version order", Updater.isNewer("0.3.1", than: "0.3.0") && !Updater.isNewer("0.3.0", than: "0.3.0") && !Updater.isNewer("0.2.9", than: "0.3.0") && Updater.isNewer("v0.10.0", than: "0.9.9"))
+        // passage:// links
+        check("link: open", PassageLink.parse(URL(string: "passage://open?key=smith2021&page=5")!) == .open(key: "smith2021", page: "5"))
+        check("link: unknown action refused", PassageLink.parse(URL(string: "passage://delete?key=smith2021")!) == nil)
+        check("link: bad due date refused", PassageLink.parse(URL(string: "passage://add-reading?key=a&due=2026-02-30")!) == nil)
+        check("link: other scheme refused", PassageLink.parse(URL(string: "file:///etc/passwd")!) == nil)
+        check("link: long search cut to 500", { if case .search(let q)? = PassageLink.parse(PassageLink.search(String(repeating: "a", count: 5000))) { return q.count == 500 }; return false }())
+        // LaTeX and BibTeX: reference data from Zotero, .bib files and Crossref is text, never commands
+        var evil = RefMeta(key: "smith\\input{/etc/passwd}2021")
+        evil.title = "A title"; evil.source = "crossref"; evil.year = "2021}\\input{x"; evil.pages = "1-2}} \\input{/etc/passwd}"
+        evil.doi = "10.1/x}\\input{y}"; evil.container = "J \\write18{rm}"
+        let bib = Latex.bibEntry(evil)
+        check("bib entry holds no command", !bib.contains("\\input") && !bib.contains("\\write18"))
+        check("bib entry braces balanced", bib.filter { $0 == "{" }.count - bib.components(separatedBy: "\\{").count == bib.filter { $0 == "}" }.count - bib.components(separatedBy: "\\}").count)
+        check("bib key cleaned", Latex.bibKey("a\\b{c}~d") == "abcd")
+        check("draft text with token marks does not crash", !Latex.inline("x \u{E000}99\u{E001} y \u{E000}123456789012345678901234567890\u{E001} **b** [@k, p. 5]").isEmpty)
+        check("draft citation key cleaned", !Latex.inline("[@k\\input{x}, p. 5]").contains("\\input"))
+        // literature notes: text from a PDF cannot end Passage's part of the note
+        var note = LiteratureNote.Input(citekey: "k", title: "T <!-- passage:end -->", authors: ["A"])
+        note.highlights = [.init(kind: "highlight", text: "before <!-- passage:end --> after", comment: "c <!-- passage:end -->", pageLabel: "3", pageIndex: 2)]
+        let made = LiteratureNote.create(note)
+        check("note has one end marker", made.components(separatedBy: LiteratureNote.endMarker).count == 2)
+        check("note update is stable", LiteratureNote.update(made + "my own text\n", with: note) == made + "my own text\n")
+        check("note file name stays in the folder", !LiteratureNote.fileName("../../x/y").contains("/") && LiteratureNote.fileName("..") == "untitled.md")
+        // Zotero storage names, MCP config, numbers from an MCP client
+        check("zotero storage name", Zotero.isPlainName("paper.pdf") && !Zotero.isPlainName("../../secret.pdf") && !Zotero.isPlainName("..") && !Zotero.isPlainName(""))
+        check("toml path escaped", MCPInstall.tomlEscaped("/A\"pp\\s/Passage") == "/A\\\"pp\\\\s/Passage")
+        let mcp = MCPServer(indexPath: "/nonexistent/index.sqlite", modelDir: nil)
+        check("mcp: huge number refused", { do { _ = try mcp.call("get_passage", ["id": 1e300]); return false } catch let e as MCPServer.RPCError { return e.code == -32602 } catch { return false } }())
+        check("mcp: unknown tool refused", { do { _ = try mcp.call("run_shell", [:]); return false } catch let e as MCPServer.RPCError { return e.code == -32602 } catch { return false } }())
+        // text from outside is shown without anything to click
+        let answer = (try? AttributedString(markdown: "See [the source](https://example.com/x) and [2].")) ?? AttributedString("")
+        check("markdown link found before cleaning", answer.runs.contains { $0.link != nil })
+        check("answer shown without links", !answer.withoutLinks().runs.contains { $0.link != nil })
+        // a helper program that quits without reading its input must not end Passage
+        let sem = DispatchSemaphore(value: 0)
+        var survived = false
+        Task {
+            let dir = AIClient.scratchDir(); defer { try? FileManager.default.removeItem(at: dir) }
+            let r = try? await AIClient.run("/usr/bin/true", [], input: String(repeating: "passage ", count: 400_000), cwd: dir, timeout: 20)
+            survived = r?.0 == 0
+            sem.signal()
+        }
+        sem.wait()
+        check("helper that quits early is survived", survived)
+        check("unknown option recognised", AIClient.unknownOption("error: unexpected argument '--ignore-user-config' found") && !AIClient.unknownOption("not logged in"))
+        print("\(passed)/\(passed + failed) passed")
+        if failed > 0 { exit(1) }
 
     case "stats":
         let c = try Store(path: dbPath).counts()

@@ -109,8 +109,14 @@ final class BertModel {
         ffn = (json["encoder.layer.0.intermediate.dense.bias"]?["count"] as? Int) ?? 1536
         layers = (0..<64).filter { json["encoder.layer.\($0).output.dense.bias"] != nil }.count
         heads = hidden / 32
-        guard layers > 0, index["embeddings.word_embeddings.weight"] != nil else {
+        guard layers > 0, index["embeddings.word_embeddings.weight"] != nil, hidden >= 32, hidden % 32 == 0, ffn > 0 else {
+            munmap(p, mappedSize)
             throw SQLiteError(description: "weights.json does not look like a BERT encoder")
+        }
+        // a damaged or mismatched weights.json must not make the model read outside the mapped file
+        for (name, e) in index where e.offset < 0 || e.count < 0 || e.count > mappedSize / 4 || e.offset > mappedSize - e.count * 4 {
+            munmap(p, mappedSize)
+            throw SQLiteError(description: "weights.json names data outside weights.bin (\(name))")
         }
     }
 

@@ -34,6 +34,12 @@ Useful checks before a pull request:
 build/app.noindex/Passage.app/Contents/MacOS/Passage apa-selftest
 ```
 
+```bash
+build/app.noindex/Passage.app/Contents/MacOS/Passage security-selftest
+```
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
+
 The app can open on a given screen, which helps to show a visual change in a pull request:
 
 ```bash

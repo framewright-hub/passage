@@ -55,8 +55,10 @@ enum Zotero {
 
             let url: URL
             if rawPath.hasPrefix("storage:") {
-                url = dataDir.appendingPathComponent("storage").appendingPathComponent(key)
-                    .appendingPathComponent(String(rawPath.dropFirst("storage:".count)))
+                let name = String(rawPath.dropFirst("storage:".count))
+                // a shared or damaged library must not point Passage at files outside Zotero's storage folder
+                guard isPlainName(name), isPlainName(key) else { continue }
+                url = dataDir.appendingPathComponent("storage").appendingPathComponent(key).appendingPathComponent(name)
             } else if linkMode == 2, rawPath.hasPrefix("/") {
                 url = URL(fileURLWithPath: rawPath)
             } else { continue }   // relative linked files and URLs are not supported yet
@@ -113,6 +115,11 @@ enum Zotero {
             out.append(ZoteroAttachment(meta: meta, pdfURL: url, annotations: anns))
         }
         return out
+    }
+
+    /// A single file or folder name: not empty, no path separator, not "." or "..".
+    static func isPlainName(_ s: String) -> Bool {
+        !s.isEmpty && s != "." && s != ".." && !s.contains("/") && !s.contains("\0")
     }
 
     static func extraCitationKey(_ extra: String?) -> String? {
