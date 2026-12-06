@@ -8,6 +8,8 @@ passage: find a half-remembered passage in your papers and cite it (local, no cl
   passage search "QUERY" [--mode hybrid|vector|keyword] [-k 5] [--format apa|apa-narrative|pandoc|latex] [--copy] [--json]
   passage eval QUERIES.json [-k 5]
   passage stats
+  passage latex draft.md OUT_DIR|OUT.zip [--bib file.bib]   main.tex and references.bib for Overleaf
+  passage bibtex OUT.bib [--bib file.bib]                   every reference as one .bib file
   passage embed "TEXT" [--query]      prints the vector (for checking the model)
 
   --db PATH   index file (default ./passage.sqlite, or $PASSAGE_DB)
@@ -188,6 +190,26 @@ do {
         try out.data.write(to: expand(args[1]))
         print("wrote \(args[1]) (\(out.data.count) bytes)")
         if !out.problems.isEmpty { print("unknown citation keys: \(out.problems.joined(separator: ", "))") }
+
+    case "latex", "bibtex":   // passage latex draft.md out.zip: the draft for Overleaf; passage bibtex out.bib: the library
+        guard args.count >= (command == "latex" ? 2 : 1) else { fail("usage: passage latex draft.md OUT_DIR|OUT.zip [--db index.sqlite] [--bib file.bib], or passage bibtex OUT.bib") }
+        let docs = try Store(path: dbPath).listDocs()
+        let refs = Crossref.apply(References.load(zotero: zoteroRefOpt.map(expand), bibFiles: bibOpt.map { [expand($0)] } ?? [], docs: docs),
+                                  supportDir: URL(fileURLWithPath: dbPath).deletingLastPathComponent())
+        if command == "bibtex" {
+            try Latex.bibFile(refs).write(to: expand(args[0]), atomically: true, encoding: .utf8)
+            print("wrote \(args[0]) (\(refs.values.filter { $0.source != "index" }.count) entries)")
+            break
+        }
+        let text = try String(contentsOf: expand(args[0]), encoding: .utf8)
+        let out = expand(args[1])
+        let zip = out.pathExtension.lowercased() == "zip"
+        let dir = zip ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent(out.deletingPathExtension().lastPathComponent) : out
+        let r = try Latex.writeProject(text, refs: refs, to: dir)
+        if zip { try Latex.zip(dir, to: out); try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }
+        print("wrote \(args[1])")
+        if !r.missing.isEmpty { print("not in the library: \(r.missing.joined(separator: ", "))") }
+        if !r.partial.isEmpty { print("only name and year known, left out of references.bib: \(r.partial.joined(separator: ", "))") }
 
     case "mcp":   // local MCP server for Claude Desktop, the ChatGPT desktop app and Codex (stdio)
         let appIndex = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

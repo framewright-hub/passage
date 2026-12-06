@@ -108,6 +108,7 @@ enum References {
             while i < chars.count, chars[i] != "," { key.append(chars[i]); i += 1 }
             i += 1
             var fields: [String: String] = [:]
+            var raw: [String: String] = [:]   // author and editor before cleaning: braces mark a group name
             while i < chars.count {
                 skipSpace()
                 if i < chars.count, chars[i] == "}" || chars[i] == ")" { i += 1; break }
@@ -130,7 +131,9 @@ enum References {
                 } else {
                     while i < chars.count, chars[i] != ",", chars[i] != "}" { value.append(chars[i]); i += 1 }
                 }
-                fields[name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()] = cleanTeX(value)
+                let field = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                fields[field] = cleanTeX(value)
+                if field == "author" || field == "editor" { raw[field] = value }
                 skipSpace()
                 if i < chars.count, chars[i] == "," { i += 1 }
             }
@@ -145,8 +148,8 @@ enum References {
             case "online", "misc": r.type = fields["url"] != nil ? "web" : "other"
             default: r.type = "other"
             }
-            r.authors = people(fields["author"])
-            r.editors = people(fields["editor"])
+            r.authors = people(raw["author"])
+            r.editors = people(raw["editor"])
             r.title = fields["title"] ?? ""
             r.year = (fields["year"] ?? fields["date"]).flatMap { d in d.range(of: #"\d{4}"#, options: .regularExpression).map { String(d[$0]) } }
             r.container = fields["journal"] ?? fields["journaltitle"] ?? fields["booktitle"]
@@ -166,11 +169,29 @@ enum References {
         return t.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// "Smith, John A. and Lee, K." or "John A. Smith and K. Lee"
+    /// "Smith, John A. and Lee, K." or "John A. Smith and K. Lee". A name in braces, {World Health Organization},
+    /// is one group name, and "and" inside braces does not separate names.
     static func people(_ s: String?) -> [RefMeta.Person] {
         guard let s, !s.isEmpty else { return [] }
-        return s.components(separatedBy: " and ").compactMap { raw in
-            let n = raw.trimmingCharacters(in: .whitespaces)
+        var names: [String] = [], cur = "", depth = 0
+        let chars = Array(s)
+        var k = 0
+        while k < chars.count {
+            let c = chars[k]
+            if c == "{" { depth += 1 } else if c == "}" { depth -= 1 }
+            if depth == 0, c.isWhitespace, k + 4 < chars.count, String(chars[k...(k + 4)]).lowercased() == " and ", chars[k + 4].isWhitespace {
+                names.append(cur); cur = ""; k += 5; continue
+            }
+            cur.append(c); k += 1
+        }
+        names.append(cur)
+        return names.compactMap { item in
+            let t = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.hasPrefix("{"), t.hasSuffix("}"), t.dropFirst().dropLast().allSatisfy({ $0 != "{" && $0 != "}" }) {
+                let group = cleanTeX(String(t.dropFirst().dropLast()))
+                return group.isEmpty ? nil : .init(family: group)
+            }
+            let n = cleanTeX(t)
             if n.isEmpty || n == "others" { return nil }
             if let c = n.firstIndex(of: ",") {
                 return .init(family: String(n[..<c]).trimmingCharacters(in: .whitespaces),

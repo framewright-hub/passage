@@ -433,6 +433,7 @@ struct LibrarySettings: View {
 
 struct CitationSettings: View {
     @ObservedObject var lib: Library
+    @ObservedObject var bib = BibExport.shared
 
     var body: some View {
         SwiftUI.Section("Citation style") {
@@ -441,6 +442,27 @@ struct CitationSettings: View {
                 style("apa", "APA 7", "Psychology and most social sciences.", "(Smith & Lee, 2021, p. 5)", "text.quote")
                 style("pandoc", "Pandoc", "Markdown drafts with Zotero or Pandoc.", "[@smith2021, p. 5]", "chevron.left.forwardslash.chevron.right")
                 style("latex", "LaTeX", "LaTeX and Overleaf.", "\\cite[p.~5]{smith2021}", "function")
+            }
+        }
+        SwiftUI.Section("BibTeX for LaTeX, Pandoc and Quarto") {
+            Text("Every reference Passage knows, with the details from Zotero, your .bib files and Find Online. A draft goes to Overleaf from the Export menu of the draft, as a zip with main.tex and references.bib.")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 10) {
+                OptionCard(icon: "square.and.arrow.up", title: "Export once", subtitle: "Your library as one .bib file.", minHeight: 110) {
+                    Button("Export Library as BibTeX\u{2026}") { bib.exportOnce(lib: lib) }.controlSize(.small).padding(.top, 2)
+                }
+                OptionCard(icon: "arrow.triangle.2.circlepath", title: "Keep a .bib file up to date",
+                           subtitle: "Rewritten whenever your references change, for a LaTeX project on this Mac.",
+                           done: bib.livePath != nil, minHeight: 110) {
+                    Text(bib.livePath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "Not set")
+                        .font(.caption).foregroundStyle(bib.livePath == nil ? .secondary : .primary).lineLimit(1).truncationMode(.middle)
+                    HStack(spacing: 6) {
+                        Button(bib.livePath == nil ? "Choose\u{2026}" : "Change\u{2026}") { bib.chooseLive(lib: lib) }
+                        if bib.livePath != nil { Button("Stop", role: .destructive) { bib.stopLive() }.help("Passage stops writing the file. The file stays.") }
+                    }
+                    .controlSize(.small).padding(.top, 2)
+                    if !bib.status.isEmpty { Text(bib.status).font(.caption).foregroundStyle(.secondary) }
+                }
             }
         }
         #if !APPSTORE

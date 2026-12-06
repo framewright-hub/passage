@@ -32,6 +32,7 @@ https://github.com/user-attachments/assets/b646c6f3-47f4-4e3e-b840-e30adbd1bdba
 | **Your sources** | A Zotero library (read only), a folder of PDFs with an optional BibTeX file, and notes in Word, RTF, OpenDocument, text or Markdown. |
 | **Highlights** | Highlights and comments from your PDFs and from Zotero in one list. |
 | **Drafts** | Write a paper with citations from your library, as plain Markdown with an Insert menu or in a visual editor with blocks you can drag. Export an APA 7 student paper as PDF or Word, with the reference list built for you, including 2020a and 2020b. |
+| **LaTeX and Overleaf** | A draft exports as a zip with main.tex (apa7 class, biblatex-apa) and references.bib with the works it cites; Overleaf's free plan opens it with New Project, Upload Project. Your whole library exports as one .bib file, or as a .bib file kept up to date for LaTeX, Pandoc or Quarto on your Mac. |
 | **Check before handing in** | Finds citations that are not in your library, incomplete references, quotes that differ from the source and wrong page numbers. |
 | **Find Online (optional)** | For an incomplete reference, looks up the missing initials, journal, volume, issue, pages and DOI at Crossref, shows them, and keeps them only if you agree. Only empty fields are filled; Zotero and your .bib files are never changed. |
 | **Dashboard** | Drafts with progress and deadlines, the reading plan, which papers your drafts rely on and which you have not used yet. |
@@ -127,6 +128,8 @@ Passage index [--pdfs DIR] [--zotero DIR] [--notes DIR]
 Passage search "QUERY" [--mode hybrid|vector|keyword] [-k 5] [--format apa|apa-narrative|pandoc|latex] [--copy] [--json]
 Passage check draft.md --db index.sqlite [--bib refs.bib]
 Passage render draft.md out.pdf --db index.sqlite
+Passage latex draft.md out.zip --db index.sqlite
+Passage bibtex library.bib --db index.sqlite
 Passage stats
 ```
 

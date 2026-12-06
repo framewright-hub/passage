@@ -631,6 +631,10 @@ struct DraftEditor: View {
             Menu {
                 Button("PDF (APA 7)…") { drafts.exportPDF() }.keyboardShortcut("e", modifiers: [.command, .shift])
                 Button("Word Document…") { drafts.exportWord() }
+                Button("LaTeX for Overleaf (.zip)…") {
+                    drafts.save()
+                    if let u = drafts.selected { BibExport.exportDraft(text: drafts.text, name: u.deletingPathExtension().lastPathComponent, refs: Library.shared.refs) }
+                }
             } label: { Label("Export", systemImage: "arrow.down.doc") }
             .fixedSize()
             Toggle(isOn: $showPreview.value) { Label("Preview", systemImage: "doc.richtext") }.toggleStyle(.button)

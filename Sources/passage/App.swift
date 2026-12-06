@@ -199,6 +199,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         lib.start()
         LiteratureNotes.shared.start(lib: lib)
         CalendarSync.shared.start(lib: lib)
+        BibExport.shared.start(lib: lib)
         SampleLibrary.upgradeIfNeeded(lib: lib)
         if env0["PASSAGE_SHOW"] == nil && env0["PASSAGE_WINDOW_SECTION"] == nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { Setup.shared.openOnFirstLaunch(lib: self.lib) }
