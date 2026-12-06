@@ -303,6 +303,7 @@ struct LibrarySettings: View {
     @ObservedObject var drafts = Drafts.shared
     @ObservedObject var notes = LiteratureNotes.shared
     @ObservedObject var lookup = ReferenceLookup.shared
+    @ObservedObject var sync = CalendarSync.shared
 
     var body: some View {
         SwiftUI.Section("Where your reading is") {
@@ -375,6 +376,42 @@ struct LibrarySettings: View {
                 if !notes.status.isEmpty { Text(notes.status).font(.caption).foregroundStyle(.secondary) }
             }
         }
+        SwiftUI.Section("Reminders and Calendar") {
+            Text("Your reading plan and deadlines on your iPhone and next to your other appointments. Passage changes only the reminders and events it made.")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 10) {
+                OptionCard(icon: "checklist", title: "Reminders",
+                           subtitle: "Reading due dates and draft deadlines as reminders at 9:00, with a link back to Passage. Ticking off a reading reminder marks the paper as read.",
+                           done: sync.remindersOn, minHeight: 150) {
+                    Toggle("Use Reminders", isOn: Binding(get: { sync.remindersOn }, set: { sync.setReminders($0) }))
+                    if sync.remindersOn {
+                        Picker("List", selection: Binding(get: { sync.listID ?? "" }, set: { sync.listID = $0; sync.sync() })) {
+                            ForEach(sync.lists, id: \.calendarIdentifier) { Text($0.title).tag($0.calendarIdentifier) }
+                        }
+                        .controlSize(.small)
+                    }
+                }
+                OptionCard(icon: "calendar", title: "Calendar",
+                           subtitle: "Draft deadlines as all-day events in the calendar you choose, next to meetings with your supervisor.",
+                           done: sync.calendarOn, minHeight: 150) {
+                    Toggle("Use Calendar", isOn: Binding(get: { sync.calendarOn }, set: { sync.setCalendar($0) }))
+                    if sync.calendarOn {
+                        Picker("Calendar", selection: Binding(get: { sync.calendarID ?? "" }, set: { sync.calendarID = $0; sync.sync() })) {
+                            ForEach(sync.calendars, id: \.calendarIdentifier) { Text($0.title).tag($0.calendarIdentifier) }
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
+            HStack {
+                if !sync.status.isEmpty { Text(sync.status).font(.caption).foregroundStyle(.secondary) }
+                Spacer()
+                if CalendarSync.remindersGranted || CalendarSync.eventsGranted {
+                    Button("Remove Everything Passage Added\u{2026}", role: .destructive) { sync.confirmRemoveEverything() }.controlSize(.small)
+                }
+            }
+        }
+        .onAppear { sync.refreshCalendars() }
     }
 
     func source(_ title: String, _ subtitle: String, _ value: String?, _ icon: String, removeTitle: String = "Remove",

@@ -198,6 +198,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         let env0 = ProcessInfo.processInfo.environment
         lib.start()
         LiteratureNotes.shared.start(lib: lib)
+        CalendarSync.shared.start(lib: lib)
         SampleLibrary.upgradeIfNeeded(lib: lib)
         if env0["PASSAGE_SHOW"] == nil && env0["PASSAGE_WINDOW_SECTION"] == nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { Setup.shared.openOnFirstLaunch(lib: self.lib) }
@@ -287,6 +288,26 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
                                 try? lookup.keep(p, lib: self.lib); lookup.proposal = nil
                                 FileHandle.standardError.write("LOOKUP kept \(p.changes.map { $0.0 })\n".data(using: .utf8)!)
                             }
+                        }
+                    case "eventkit":   // used for testing Reminders and Calendar: PASSAGE_EK_STEP = on, dump, tick:<key>, clean
+                        m.section = .reading
+                        let s = CalendarSync.shared
+                        func log(_ t: String) { FileHandle.standardError.write("EK \(t)\n".data(using: .utf8)!) }
+                        switch env["PASSAGE_EK_STEP"] ?? "dump" {
+                        case "on": s.setReminders(true); s.setCalendar(true)
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { s.sync(); log("status \(s.status)\n\(s.dump())") }
+                        case let t where t.hasPrefix("tick:"):
+                            let key = String(t.dropFirst(5))
+                            log("ticked \(s.tickForTest(key))")
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                                log("study \(key) = \(Study.shared.entry(key).status)\n\(s.dump())")
+                            }
+                        case "clean":
+                            Task {
+                                _ = try? await s.store.requestFullAccessToReminders()
+                                await MainActor.run { log("removed " + s.removeEverything()) }
+                            }
+                        default: s.sync(); log("status \(s.status)\n\(s.dump())")
                         }
                     case "ask":
                         m.section = .ask

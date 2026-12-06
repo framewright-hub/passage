@@ -40,12 +40,17 @@ final class Study: ObservableObject {
         var e = entry(key); e.due = d; if d != nil && e.status == "none" { e.status = "toRead" }; entries[key] = e; schedule(key)
     }
 
-    /// A reminder at 9:00 on the due day. Asks for permission the first time.
+    /// Every reading notification again, after Reminders was switched on or off.
+    func rescheduleAll() { for key in entries.keys { schedule(key) } }
+
+    /// A reminder at 9:00 on the due day. Asks for permission the first time. With Apple Reminders switched on,
+    /// the reminder there alerts instead, so Passage sends none of its own.
     func schedule(_ key: String) {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return }
         let center = UNUserNotificationCenter.current()
         let id = "read-\(key)"
         center.removePendingNotificationRequests(withIdentifiers: [id])
+        if CalendarSync.shared.remindersOn { return }
         let e = entry(key)
         guard let due = e.due, e.status != "done" else { return }
         let title = Library.shared.docs.first { $0.citekey == key }?.title ?? key

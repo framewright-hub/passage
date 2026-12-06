@@ -72,6 +72,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Passage puts your reading due dates and draft deadlines in a Reminders list, and marks a paper as read when you tick its reminder off. It changes only reminders it made.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Passage puts your draft deadlines in the calendar you choose and keeps them up to date. It changes only events it made.</string>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>

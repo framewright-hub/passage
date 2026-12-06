@@ -35,6 +35,7 @@ https://github.com/user-attachments/assets/b646c6f3-47f4-4e3e-b840-e30adbd1bdba
 | **Check before handing in** | Finds citations that are not in your library, incomplete references, quotes that differ from the source and wrong page numbers. |
 | **Find Online (optional)** | For an incomplete reference, looks up the missing initials, journal, volume, issue, pages and DOI at Crossref, shows them, and keeps them only if you agree. Only empty fields are filled; Zotero and your .bib files are never changed. |
 | **Dashboard** | Drafts with progress and deadlines, the reading plan, which papers your drafts rely on and which you have not used yet. |
+| **Reminders and Calendar (optional)** | Reading due dates and draft deadlines in a Reminders list, with a link back to Passage; ticking a reading reminder off marks the paper as read. Draft deadlines can also go into a calendar. Passage changes only what it made. |
 | **Reading list and literature matrix** | A status and a due date per paper, with a reminder on the day. Sample, method and findings side by side, with CSV export. |
 | **AI helper (optional, off by default)** | Answers questions only from your own passages and shows the source of each statement. It can run on your Mac, use a ChatGPT or Claude plan you already have, or an API key. |
 | **Literature notes for Obsidian** | One Markdown note per paper in your vault: the APA reference, links back to the page in Passage and Zotero, reading status, matrix row and every highlight with its page. Notes stay up to date; your own text below the Passage part is never changed. |
@@ -92,7 +93,7 @@ The [installation guide](docs/INSTALL.md) covers the first steps, permissions, u
 - Your papers, notes, drafts and the search index stay on your Mac. Search and text recognition run on the device.
 - Network requests happen in three cases only. Updates: once a day, and when you press Check Now, the app reads the list of releases on GitHub, and it downloads a release when you choose to install it. The AI helper: only if you switch it on and pick a method that is not on your Mac; then your question and the passages found for it go to the provider you chose. Find Online: only when you press it on a paper and agree; then that paper's DOI, or its title, first author and year, go to Crossref (api.crossref.org), with no account or e-mail address.
 - No analytics, no account, no telemetry.
-- One optional permission, **Accessibility**, is asked for only if you switch on automatic paste.
+- One optional permission, **Accessibility**, is asked for only if you switch on automatic paste. **Reminders** and **Calendars** are asked for only if you switch them on in Settings, Library; Passage then changes only the reminders and events it made.
 
 ## Using it
 

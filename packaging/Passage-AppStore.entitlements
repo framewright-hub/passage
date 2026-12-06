@@ -8,7 +8,9 @@
   <key>com.apple.security.files.user-selected.read-write</key><true/>
   <!-- access to those choices again after a restart -->
   <key>com.apple.security.files.bookmarks.app-scope</key><true/>
-  <!-- the optional AI helper (Anthropic or OpenAI API) -->
+  <!-- the optional AI helper (Anthropic or OpenAI API) and Find Online (Crossref) -->
   <key>com.apple.security.network.client</key><true/>
+  <!-- optional: reading due dates and draft deadlines in Reminders and Calendar (EventKit) -->
+  <key>com.apple.security.personal-information.calendars</key><true/>
 </dict>
 </plist>
