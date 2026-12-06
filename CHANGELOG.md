@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.3.1
+
+A security and reliability release after a full review of the code. Updating is recommended.
+
+Security:
+
+- AI helper, other server: the address must start with https, so the API key and the passages are encrypted on the way. Plain http is accepted only for a server on this Mac (localhost). An address that is not a web address is refused with a message instead of ending the app.
+- AI helper through Claude Code or Codex: the program now runs without the tools, MCP servers, hooks and personal instructions from the student's own Claude Code or Codex settings. Text in a PDF can no longer reach those tools through an answer, and personal instructions no longer leak into answers.
+- Answers from the AI helper and release notes are shown without links to click. A link written into a PDF and repeated by the AI can no longer open a web page or another app.
+- Updates: the download is accepted only from this repository's releases on github.com over https, and the unpacked app must be a real app folder. The checksum and same-signer checks stay as they were.
+- LaTeX and BibTeX export: pages, year, DOI, URL and citation keys from Zotero, .bib files and Crossref are written as text and can no longer carry LaTeX commands into main.tex or references.bib.
+- Zotero: an attachment path that points outside Zotero's storage folder is skipped.
+- Literature notes: text from a paper that looks like Passage's end marker can no longer cut the note in two.
+- MCP server: a number far out of range from the client is refused instead of stopping the server.
+- The search model's files are checked before use, so a damaged file gives an error instead of reading outside it.
+- Claude Desktop and Codex setup: a quote or backslash in the path to Passage is escaped in config.toml.
+
+Fixes:
+
+- Passage no longer quits when Claude Code or Codex stops before reading the question (not signed in, an older version).
+- Scanned PDFs are read a few pages at a time. A scanned book of several hundred pages no longer fills the Mac's memory.
+- A folder chosen, changed or removed while the library is being updated is no longer ignored: the update runs once more with the new sources. The same holds when a newer sample library replaces an older one at launch.
+- The index waits for a moment instead of failing when it is read while it is being updated.
+- Remove Sample Library moves only the drafts the sample added to the Trash. A draft of your own with the same name stays.
+- LaTeX export no longer stops on pasted text with unusual invisible characters.
+- Temporary folders made while checking the Claude Code and Codex sign-in are removed.
+- New command for developers: passage security-selftest runs 32 checks of the points above.
+
 ## 0.3.0
 
 - passage:// links: open a paper on a given page, run a search or add a paper to the reading list from Obsidian, Word, Calendar, Reminders or the Open URLs action in Shortcuts. A link button next to each passage and paper copies one.
