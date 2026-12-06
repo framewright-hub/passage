@@ -655,22 +655,20 @@ struct PassageDetail: View {
             }
             .padding(.horizontal, 18).padding(.vertical, 12)
             Divider()
-            if isPDF {
-                // the page view takes all the height that is left under the card
-                VStack(alignment: .leading, spacing: 14) {
-                    card
-                    PDFKitView(path: hit.path, pageIndex: hit.pageIndex, passage: hit.text, surface: look.effectiveSurface)
-                        .frame(minHeight: 300, maxHeight: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.2)))
-                }
-                .padding(16)
-            } else {
+            // the page view is as tall as the window leaves room for (card and header taken off), never less than 420
+            GeometryReader { geo in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         card
-                        NoteText(lib: lib, path: hit.path, focus: hit.text).frame(minHeight: 420)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(look.readingBG))
+                        if isPDF {
+                            PDFKitView(path: hit.path, pageIndex: hit.pageIndex, passage: hit.text, surface: look.effectiveSurface)
+                                .frame(height: max(420, geo.size.height - 260))
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.2)))
+                        } else {
+                            NoteText(lib: lib, path: hit.path, focus: hit.text).frame(minHeight: 420)
+                                .background(RoundedRectangle(cornerRadius: 10).fill(look.readingBG))
+                        }
                     }
                     .padding(16)
                 }
