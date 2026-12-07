@@ -73,6 +73,7 @@ keep their own colours through `MobileAppearance`.
 | Action buttons | Copy Quote and Citation (primary), Citation, Narrative, Share (icon) | Copy shows a toast "Quote and citation copied" for 2 s and records it in Copied. Share opens the share sheet with the quote and citation as text |
 | Drag | The passage card | Drag provides the same text as Copy Quote and Citation, so dropping into Pages, Word or Notes inserts quote and citation |
 | PDF page | PDFKit `PDFView`, single page continuous, auto scales to width | Opens on the passage's page; the passage's text is marked with `highlight`, the view scrolls to it |
+| Find Online | Under an incomplete reference in a paper's detail: what is missing (`References.gaps`) and Find Online… on a `card2` card | Asks first (Look Up, Look Up and Don't Ask Again, Cancel) unless allowed in Settings, Library. Sends the DOI, or title, first author and year, to Crossref. A sheet shows each field as Now and After; Add These Details keeps them in `completed-references.json` (the Mac's file and rules), the .bib is never changed. Settings, Library shows how many papers have kept details and removes them after a confirmation |
 
 ## States
 

@@ -30,6 +30,7 @@ struct PassageMobileApp: App {
             .environmentObject(library.drafts)
             .environmentObject(library.tasks)
             .environmentObject(library.assistant)
+            .environmentObject(library.lookup)
             .modifier(SchemeTint(look: look))
             .preferredColorScheme(look.colorScheme)
             .onAppear { if library.hasLibrary { library.update() } }

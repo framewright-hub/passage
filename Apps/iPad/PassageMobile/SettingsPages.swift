@@ -375,6 +375,8 @@ struct LibraryPage: View {
     @StateObject private var confirmRebuild = Box(false)
     @StateObject private var pickingVault = Box(false)
     @StateObject private var noteStatus = Box("")
+    @StateObject private var confirmRemoveFound = Box(false)
+    @EnvironmentObject var lookup: MobileLookup
     @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
 
@@ -423,6 +425,19 @@ struct LibraryPage: View {
             } header: { Text("Literature notes for Obsidian") }
 
             SettingsGroup {
+                Text("When a paper's reference is incomplete, Find Online under the paper looks up the missing details at Crossref, the free registry behind DOIs. You see what was found before anything is kept, only empty fields are filled, and your .bib files are never changed. The same as Passage on the Mac.")
+                    .font(.caption).muted()
+                Toggle("Look up without asking each time", isOn: $lookup.allowed)
+                HStack {
+                    Text(lookup.count == 1 ? "Details kept for 1 paper" : "Details kept for \(lookup.count) papers")
+                    Spacer()
+                    if lookup.count > 0 {
+                        Button("Remove", role: .destructive) { confirmRemoveFound.value = true }.buttonStyle(.borderless)
+                    }
+                }
+            } header: { Text("Find Online") }
+
+            SettingsGroup {
                 LazyVGrid(columns: cardColumns, spacing: 10) {
                     ChoiceCard(icon: "arrow.clockwise", title: "Update now", subtitle: "Reads files that are new or changed since the last time.",
                                selected: false) { library.update() }
@@ -442,6 +457,12 @@ struct LibraryPage: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Passage reads every paper and note again. Your files and Copied stay as they are.")
+        }
+        .alert("Remove the details found online?", isPresented: $confirmRemoveFound.value) {
+            Button("Remove Details", role: .destructive) { lookup.removeAll() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("References go back to what your .bib files and PDFs say. You can look them up again.")
         }
     }
 
@@ -482,7 +503,7 @@ struct PrivacyPage: View {
                     ChoiceCard(icon: "person.crop.circle.badge.xmark", title: "No account",
                                subtitle: "Passage has no account, no analytics and no tracking.", selected: false) {}
                     ChoiceCard(icon: "wifi.slash", title: "Nothing sent",
-                               subtitle: "Passage makes no network requests of its own unless you turn on the AI helper with an API key; then your question and the matching passages go to the provider you chose, after you allow it. With Reminders or Calendar on, iPadOS syncs what Passage adds there.", selected: false) {}
+                               subtitle: "Passage makes no network requests of its own unless you ask for them. With the AI helper and an API key, your question and the matching passages go to the provider you chose, after you allow it. Find Online sends one paper's DOI, or its title, first author and year, to Crossref, after you allow it. With Reminders or Calendar on, iPadOS syncs what Passage adds there.", selected: false) {}
                 }
                 .allowsHitTesting(false)
             } header: { Text("Privacy") }

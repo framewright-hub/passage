@@ -47,6 +47,8 @@ final class MobileLibrary: ObservableObject {
     let drafts: MobileDrafts
     let tasks: MobileTasks
     let assistant = MobileAssistant()
+    /// Find Online (Crossref)
+    let lookup: MobileLookup
     private let work = DispatchQueue(label: "passage.library", qos: .userInitiated)
     // The store, embedder and searcher are only touched on `work`.
     nonisolated(unsafe) private var store: Store?
@@ -65,6 +67,7 @@ final class MobileLibrary: ObservableObject {
         study = MobileStudy(supportDir: base)
         drafts = MobileDrafts(folder: supportDir.map { $0.deletingLastPathComponent().appendingPathComponent("Drafts") })
         tasks = MobileTasks(supportDir: base)
+        lookup = MobileLookup(supportDir: base)
         for s in Source.allCases { if let u = Access.restore("mobile.\(s.rawValue)") { folders[s] = u } }
         usingSample = UserDefaults.standard.bool(forKey: "mobile.sample")
         vault = Access.restore("mobile.vault")
@@ -78,6 +81,9 @@ final class MobileLibrary: ObservableObject {
         copied = (UserDefaults.standard.data(forKey: "mobile.copied")).flatMap { try? JSONDecoder().decode([CopyEntry].self, from: $0) } ?? []
         drafts.references = { [unowned self] in self.references() }
         drafts.runCheck = { [unowned self] text, refs in await self.checkDraft(text, refs: refs) }
+        lookup.references = { [unowned self] in self.references() }
+        // details kept from Crossref change citations, reference entries and the drafts' reference lists
+        lookup.changed = { [unowned self] in self.objectWillChange.send(); self.drafts.libraryChanged() }
         // a sample installed before drafts existed on the iPad gets its drafts once
         if usingSample && UserDefaults.standard.stringArray(forKey: "mobile.sampleDraftsAdded") == nil {
             drafts.seedSample(from: Self.sampleRoot.appendingPathComponent("Drafts"))

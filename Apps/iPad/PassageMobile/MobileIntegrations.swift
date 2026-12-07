@@ -9,8 +9,9 @@ extension MobileLibrary {
     var bibURLs: [URL] { (folders[.bib].map { [$0] } ?? []) + References.bibFiles(in: folders[.pdfs]) }
 
     /// Full references by citation key; works without a .bib file know only name, year and title.
+    /// Details the student kept from Find Online fill empty fields, as on the Mac.
     func references() -> [String: RefMeta] {
-        References.load(zotero: nil, bibFiles: bibURLs, docs: docs)
+        Crossref.apply(References.load(zotero: nil, bibFiles: bibURLs, docs: docs), supportDir: supportDir)
     }
 
     /// The hand-in check of a draft (Checker, as on the Mac): quotes are compared with the passages in the index.

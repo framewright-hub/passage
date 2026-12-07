@@ -288,6 +288,7 @@ struct DocumentDetail: View {
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var model: SearchModel
     @EnvironmentObject var look: MobileAppearance
+    @EnvironmentObject var lookup: MobileLookup
     @Environment(\.colorScheme) private var scheme
     @StateObject private var page = Box(0)
 
@@ -305,6 +306,7 @@ struct DocumentDetail: View {
                             .font(look.ui(14)).foregroundStyle(look.muted(scheme)).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    ReferenceGap(doc: doc)
                     // one row where it fits; in a narrow window the two named buttons, then the two symbols, and
                     // only then one button a row (large text)
                     ViewThatFits(in: .horizontal) {
@@ -334,6 +336,7 @@ struct DocumentDetail: View {
         .padding(20)
         .navigationTitle(doc.title)
         .inlineTitle()
+        .modifier(FindOnlineFlow(lookup: lookup, show: model.show))
         // a passage://open link may name the page as printed on it
         .task(id: "\(doc.id)|\(model.docPage ?? "")") {
             if let label = model.docPage, let i = await library.pageIndex(docID: doc.id, label: label) { page.value = i }
