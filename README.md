@@ -147,6 +147,12 @@ Passage stats
 
 Run it as `/Applications/Passage.app/Contents/MacOS/Passage`.
 
+## Passage for iPad (alpha)
+
+An iPad version is in [`Apps/iPad`](Apps/iPad/README.md): the same search on the device, the passage on its PDF page, copy with the citation, Reading List, Literature Matrix, Drafts with Check and export to PDF, Word and LaTeX, the AI helper and Find Online. It reads and writes the same formats as the Mac app, so a library, plan and drafts can move between them.
+
+There is no download yet. You can build it yourself with Xcode on a Mac ([how](Apps/iPad/README.md#build-with-xcode)); with a free Apple ID the build runs on your iPad for 7 days. It is an alpha, tested in the simulator and on one iPad.
+
 ## Build from source
 
 Command Line Tools are enough to build and run Passage. With Xcode installed, `build-app.sh` also adds the Shortcuts and Siri actions (their metadata is made by a tool that only comes with Xcode); without it the app is the same, without those actions.

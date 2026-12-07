@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2
+
+- Passage for iPad, alpha: the source is in [`Apps/iPad`](Apps/iPad/README.md) and builds with Xcode. There is no download yet: an iPad app can only be installed from the App Store, TestFlight or your own Xcode build. With a free Apple ID an Xcode build runs on your iPad for 7 days, then needs building again.
+- On the iPad: setup with your own folders or the sample library, search by meaning on the device, the passage marked on its PDF page, copy with the citation, Copied, Reading List with reminders, Literature Matrix, Dashboard, Drafts with Cite, Quote and Check, the AI helper (Apple Intelligence or your own API key), Find Online for incomplete references (Crossref, after asking), passage:// links and Shortcuts actions. The same file formats as the Mac (`spec/`), so a library, plan and drafts can move between the two.
+- New on the iPad in this version: Drafts, Export, Word (.docx). The paper comes out in APA 7 layout: title page, double spacing, headings, block quotes, a reference list with a hanging indent and the page number top right. Word opens it in its current mode, not Compatibility Mode.
+- Not on the iPad yet: importing a Word paper as a draft, the visual editor, Zotero's database, the MCP server and automatic paste. The iPad app is in English and was tested in the simulator and on one iPad Air (M3).
+- The Mac app has no changes in this version.
+
 ## 0.5.1
 
 - Search: results with the same score now always come in the same order. Before, their order could change from one search to the next.
