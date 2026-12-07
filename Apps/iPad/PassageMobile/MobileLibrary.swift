@@ -44,12 +44,14 @@ final class MobileLibrary: ObservableObject {
     let supportDir: URL
     /// Reading list and literature matrix (study.json).
     let study: MobileStudy
+    let drafts: MobileDrafts
     private let work = DispatchQueue(label: "passage.library", qos: .userInitiated)
     // The store, embedder and searcher are only touched on `work`.
     nonisolated(unsafe) private var store: Store?
     nonisolated(unsafe) private var searcher: Searcher?
     private var pendingIndex = false
 
+    /// `supportDir` is given by the tests; their drafts then go next to it, never to the documents of the Mac running them.
     init(supportDir: URL? = nil) {
         let base = supportDir ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Passage")
@@ -59,6 +61,7 @@ final class MobileLibrary: ObservableObject {
         try? url.setResourceValues(values)
         self.supportDir = base
         study = MobileStudy(supportDir: base)
+        drafts = MobileDrafts(folder: supportDir.map { $0.deletingLastPathComponent().appendingPathComponent("Drafts") })
         for s in Source.allCases { if let u = Access.restore("mobile.\(s.rawValue)") { folders[s] = u } }
         usingSample = UserDefaults.standard.bool(forKey: "mobile.sample")
         vault = Access.restore("mobile.vault")
@@ -70,6 +73,12 @@ final class MobileLibrary: ObservableObject {
             }
         }
         copied = (UserDefaults.standard.data(forKey: "mobile.copied")).flatMap { try? JSONDecoder().decode([CopyEntry].self, from: $0) } ?? []
+        drafts.references = { [unowned self] in self.references() }
+        drafts.runCheck = { [unowned self] text, refs in await self.checkDraft(text, refs: refs) }
+        // a sample installed before drafts existed on the iPad gets its drafts once
+        if usingSample && UserDefaults.standard.stringArray(forKey: "mobile.sampleDraftsAdded") == nil {
+            drafts.seedSample(from: Self.sampleRoot.appendingPathComponent("Drafts"))
+        }
     }
 
     var indexPath: String { supportDir.appendingPathComponent("index.sqlite").path }
@@ -110,6 +119,7 @@ final class MobileLibrary: ObservableObject {
         if !FileManager.default.fileExists(atPath: Self.sampleRoot.path) { try? FileManager.default.copyItem(at: bundled, to: Self.sampleRoot) }
         applySampleFolders()
         study.seedSample(from: Self.sampleRoot.appendingPathComponent("study.json"))
+        drafts.seedSample(from: Self.sampleRoot.appendingPathComponent("Drafts"))
         usingSample = true
         UserDefaults.standard.set(true, forKey: "mobile.sample")
         update()
@@ -164,7 +174,7 @@ final class MobileLibrary: ObservableObject {
                 Task { @MainActor in
                     guard let self else { return }
                     // assign only what changed, so an update that found nothing new re-renders nothing
-                    if self.docs != docs { self.docs = docs }
+                    if self.docs != docs { self.docs = docs; self.drafts.libraryChanged() }
                     if self.counts != (c.docs, c.chunks) { self.counts = (c.docs, c.chunks) }
                     self.indexing = nil; self.problem = nil
                     self.lastStats = stats; self.lastMoved = moved

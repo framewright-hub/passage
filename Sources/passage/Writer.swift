@@ -10,7 +10,7 @@ import Combine
 /// [@key, p. 5] parenthetical, [@a; @b] several works, @key or @key [p. 5] narrative.
 final class Drafts: ObservableObject {
     static let shared = Drafts()
-    struct Item: Identifiable, Hashable { var url: URL; var title: String; var modified: Date; var id: URL { url } }
+    typealias Item = DraftText.Item
 
     @Published var items: [Item] = []
     @Published var selected: URL? { didSet { if selected != oldValue { load() } } }
@@ -71,44 +71,14 @@ final class Drafts: ObservableObject {
 
     func resetFolder() { Access.forget("drafts"); chosenFolder = nil; selected = nil; refresh(); objectWillChange.send() }
 
-    func refresh() {
-        let fm = FileManager.default
-        let urls = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        items = urls.filter { ["md", "markdown"].contains($0.pathExtension.lowercased()) }.map { u in
-            let m = (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-            let body = (try? String(contentsOf: u, encoding: .utf8)) ?? ""
-            return Item(url: u, title: Manuscript.parse(body).meta["title"] ?? u.deletingPathExtension().lastPathComponent, modified: m)
-        }.sorted { $0.modified > $1.modified }
-    }
+    func refresh() { items = DraftText.list(in: folder) }
 
     func newDraft() {
-        var n = 1
-        var url = folder.appendingPathComponent("Untitled.md")
-        while FileManager.default.fileExists(atPath: url.path) { n += 1; url = folder.appendingPathComponent("Untitled \(n).md") }
-        let template = """
-        ---
-        title: Untitled Paper
-        author: Your Name
-        affiliation: Department of Psychology, Your University
-        course: Course Number: Course Name
-        instructor: Dr. Instructor Name
-        date: \(Date().formatted(date: .long, time: .omitted))
-        target: 5000
-        deadline: \(Self.isoDate(Calendar.current.date(byAdding: .day, value: 30, to: Date())!))
-        ---
-
-        # Untitled Paper
-
-        Start writing here. Press the Cite button or Shift-Command-K to add a citation from your library.
-
-        """
-        try? template.write(to: url, atomically: true, encoding: .utf8)
+        guard let url = DraftText.create(in: folder, hint: "Start writing here. Press the Cite button or Shift-Command-K to add a citation from your library.") else { return }
         refresh(); selected = url
     }
 
-    static func isoDate(_ d: Date) -> String {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f.string(from: d)
-    }
+    static func isoDate(_ d: Date) -> String { DraftText.isoDate(d) }
 
     func delete(_ url: URL) {
         try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
@@ -190,10 +160,9 @@ final class Drafts: ObservableObject {
     func add(_ s: String, to url: URL) -> String {
         let name = url.deletingPathExtension().lastPathComponent
         if url == selected {
-            if insertAtCursor != nil { insert(s) } else { text += (text.hasSuffix("\n") ? "\n" : "\n\n") + s.trimmingCharacters(in: .whitespacesAndNewlines) + "\n"; saveNow() }
+            if insertAtCursor != nil { insert(s) } else { text = DraftText.appending(s, to: text); saveNow() }
         } else if let old = try? String(contentsOf: url, encoding: .utf8) {
-            let add = (old.hasSuffix("\n") ? "\n" : "\n\n") + s.trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
-            try? (old + add).write(to: url, atomically: true, encoding: .utf8)
+            try? DraftText.appending(s, to: old).write(to: url, atomically: true, encoding: .utf8)
             refresh()
         }
         return name
@@ -219,21 +188,12 @@ final class Drafts: ObservableObject {
         if let f = wrapSelection { f(before, after, sample) } else { text += before + sample + after }
     }
 
-    var wordCount: Int {
-        let body = Manuscript.parse(text).body
-        return body.split(whereSeparator: { $0.isWhitespace }).filter { !$0.hasPrefix("#") && !$0.hasPrefix("[@") }.count
-    }
+    var wordCount: Int { DraftText.wordCount(text) }
 
     /// Word goal and due date from the front matter: `target: 6000`, `deadline: 2027-01-15`.
-    var target: Int? { Manuscript.parse(text).meta["target"].flatMap { Int($0.filter(\.isNumber)) } }
-    var deadline: Date? {
-        guard let d = Manuscript.parse(text).meta["deadline"] else { return nil }
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
-        return f.date(from: d)
-    }
-    var daysLeft: Int? {
-        deadline.map { Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: $0).day ?? 0 }
-    }
+    var target: Int? { DraftText.target(text) }
+    var deadline: Date? { DraftText.deadline(text) }
+    var daysLeft: Int? { DraftText.daysLeft(deadline) }
 
     func check() {
         checking = true
@@ -248,23 +208,7 @@ final class Drafts: ObservableObject {
         }
     }
 
-    /// Every place `anchor` is in `text`. A citation key (@smith2020) matches only the whole key, not the start of a longer one.
-    static func occurrences(of anchor: String, in text: String) -> [NSRange] {
-        let ns = text as NSString
-        var out: [NSRange] = []
-        guard !anchor.isEmpty else { return out }
-        let wholeKey = anchor.hasPrefix("@") && (anchor.last.map { $0.isLetter || $0.isNumber || $0 == "_" } ?? false)
-        var from = 0
-        while from < ns.length {
-            let r = ns.range(of: anchor, options: .literal, range: NSRange(location: from, length: ns.length - from))
-            if r.location == NSNotFound { break }
-            from = r.location + max(r.length, 1)
-            if wholeKey, NSMaxRange(r) < ns.length, let c = Unicode.Scalar(ns.character(at: NSMaxRange(r))),
-               CharacterSet.alphanumerics.contains(c) || c == "_" || c == ":" { continue }
-            out.append(r)
-        }
-        return out
-    }
+    static func occurrences(of anchor: String, in text: String) -> [NSRange] { DraftText.occurrences(of: anchor, in: text) }
 
     /// Check panel: takes the writer to the place a finding is about. Clicking the same finding again goes to the next place it occurs.
     func reveal(_ anchor: String) {
@@ -307,17 +251,8 @@ final class Drafts: ObservableObject {
         if p.runModal() == .OK, let dest = p.url { try? data.write(to: dest); NSWorkspace.shared.activateFileViewerSelecting([dest]) }
     }
 
-    /// Markdown text for a passage: short quotes inline, 40 words or more as a block quote (APA 7, 8.27).
-    static func quoteMarkdown(_ h: Hit) -> String {
-        let cite = "[@\(h.citekey)" + (h.pageLabel.map { ", p. \($0)" } ?? "") + "]"
-        let t = h.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if Extract.wordCount(t) >= 40 { return "\n\n> \(t) \(cite)\n\n" }
-        var body = t; var end = "."
-        if let last = body.last, ".!?".contains(last) { end = last == "." ? "." : String(last); body.removeLast() }
-        return end == "." ? "\u{201C}\(body)\u{201D} \(cite)." : "\u{201C}\(body)\(end)\u{201D} \(cite)."
-    }
-
-    static func citeMarkdown(_ h: Hit) -> String { "[@\(h.citekey)" + (h.pageLabel.map { ", p. \($0)" } ?? "") + "]" }
+    static func quoteMarkdown(_ h: Hit) -> String { DraftText.quote(h) }
+    static func citeMarkdown(_ h: Hit) -> String { DraftText.cite(h) }
 }
 
 // MARK: - Views
@@ -660,7 +595,7 @@ struct GoalView: View {
                 Text("\(drafts.wordCount.formatted()) words").monospacedDigit()
             }
             if let d = drafts.daysLeft {
-                Text(d > 1 ? "\(d) days left" : d == 1 ? "due tomorrow" : d == 0 ? "due today" : "\(-d) days late")
+                Text(DraftText.dueText(d))
                     .foregroundStyle(d < 0 ? .red : d <= 3 ? .orange : .secondary)
             }
         }

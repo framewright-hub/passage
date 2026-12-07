@@ -245,17 +245,11 @@ enum SampleLibrary {
         lib.pdfFolder = installed.appendingPathComponent("Papers").path
         lib.notesFolder = installed.appendingPathComponent("Notes").path
         // the sample drafts go to the drafts folder so they open in the editor; dates are set to today
-        let long = Date().formatted(date: .long, time: .omitted)
         var added = d.stringArray(forKey: "sample.draftsAdded") ?? []
         for draft in (try? fm.contentsOfDirectory(at: installed.appendingPathComponent("Drafts"), includingPropertiesForKeys: nil)) ?? [] {
             let target = Drafts.shared.folder.appendingPathComponent(draft.lastPathComponent)
             guard !fm.fileExists(atPath: target.path), var text = try? String(contentsOf: draft, encoding: .utf8) else { continue }
-            text = text.replacingOccurrences(of: "{{today}}", with: long)
-            let re = try! NSRegularExpression(pattern: #"\{\{in:(\d+)\}\}"#)
-            for m in re.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
-                let n = Int((text as NSString).substring(with: m.range(at: 1))) ?? 14
-                text = (text as NSString).replacingCharacters(in: m.range, with: Drafts.isoDate(Calendar.current.date(byAdding: .day, value: n, to: Date())!))
-            }
+            text = DraftText.fillSample(text)
             if (try? text.write(to: target, atomically: true, encoding: .utf8)) != nil, !added.contains(draft.lastPathComponent) {
                 added.append(draft.lastPathComponent)
             }

@@ -331,7 +331,7 @@ do {
         for i in Checker.run(text: text, refs: refs, passagesFor: { key in
             docs.first { $0.citekey == key && !$0.isNote }.flatMap { try? store.passages(docID: $0.id) }
         }) {
-            print(["OK  ", "WARN", "FIX "][i.level.rawValue], i.title, "|", i.detail, i.anchor.map { "| at: \($0)" } ?? "")
+            print(DraftText.line(i))
         }
         if args.count >= 2 { try Drafts.docx(text, refs: refs)?.write(to: expand(args[1])); print("wrote \(args[1])") }
 

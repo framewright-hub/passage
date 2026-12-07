@@ -207,6 +207,7 @@ struct MatrixDetail: View {
 struct DashboardColumn: View {
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var study: MobileStudy
+    @EnvironmentObject var drafts: MobileDrafts
     @EnvironmentObject var model: SearchModel
     @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
@@ -276,6 +277,33 @@ struct DashboardColumn: View {
                     if !missing.isEmpty {
                         Text("Read but not in the matrix: " + missing.prefix(3).map { $0.byline.isEmpty ? $0.title : $0.byline }.joined(separator: "; "))
                             .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+
+                card {
+                    HStack { Text("Drafts").font(.headline); Spacer(); Button("All") { model.open(.drafts) }.font(.subheadline) }
+                    if drafts.items.isEmpty {
+                        Text("Write a paper with citations from your library and check it before handing in.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    ForEach(drafts.items.prefix(3)) { d in
+                        let text = (try? String(contentsOf: d.url, encoding: .utf8)) ?? ""
+                        let words = DraftText.wordCount(text), goal = DraftText.target(text)
+                        Button { model.open(.drafts); drafts.selected = d.url; model.compactColumn = .detail } label: {
+                            HStack(alignment: .firstTextBaseline) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(d.title).font(look.ui(14, .semibold)).lineLimit(1)
+                                    Text(goal.map { "\(words.formatted()) of \($0.formatted()) words" } ?? "\(words.formatted()) words")
+                                        .font(look.ui(12)).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if let days = DraftText.daysLeft(DraftText.deadline(text)) {
+                                    Text(DraftText.dueText(days)).font(.caption).monospacedDigit()
+                                        .foregroundStyle(days < 0 ? Color.red : days <= 3 ? Color.orange : Theme.secondaryText(scheme))
+                                }
+                            }
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
 

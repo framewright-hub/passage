@@ -13,6 +13,17 @@ extension MobileLibrary {
         References.load(zotero: nil, bibFiles: bibURLs, docs: docs)
     }
 
+    /// The hand-in check of a draft (Checker, as on the Mac): quotes are compared with the passages in the index.
+    func checkDraft(_ text: String, refs: [String: RefMeta]) async -> [CheckItem] {
+        let docs = self.docs
+        let found = await withStore { store in
+            Checker.run(text: text, refs: refs) { key in
+                docs.first { $0.citekey == key && !$0.isNote }.flatMap { try? store.passages(docID: $0.id) }
+            }
+        }
+        return found ?? Checker.run(text: text, refs: refs) { _ in nil }
+    }
+
     /// The APA 7 reference list entry of a paper as runs of (text, italic), when its details are known.
     func referenceEntry(_ doc: DocRow) -> [(String, Bool)]? {
         guard let r = references()[doc.citekey], r.source != "index" else { return nil }

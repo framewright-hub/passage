@@ -16,7 +16,8 @@ with the views in `PassageMobile/`. The design is in [DESIGN.md](DESIGN.md).
 | Word notes (.docx) | Skipped on iPad until Passage has its own reader; the status line says so |
 | Index paths | When the app's folders move (update, reinstall) or a chosen folder comes back at a new path, the index follows them instead of reading the papers again (spec/index.md, Paths). Checked by `check-ipad.sh --run` and in the simulator |
 | Plan | Dashboard (counts, reading progress, what is due, matrix progress, last copied), Reading List (status, due date, notification at 9:00 on the due day, overdue in red), Literature Matrix (sample, method, findings, notes per paper; CSV export). Same study.json format as the Mac (spec/study.md); the sample library comes with a sample plan. Checked by `check-ipad.sh --run` and in the simulator |
-| Drafts, Reminders and Calendar sync, AI helper | Later milestones (M6) |
+| Drafts | Markdown drafts in Files, On My iPad, Passage, Drafts: editor with Insert (paper details, headings, lists, quotes, bold, italic), Cite and Quote from a search of the library, APA 7 preview, word goal and deadline, Check before handing in (the same findings as the Mac, checked against the golden file), export as PDF, LaTeX for Overleaf or Markdown through the share sheet. The sample library comes with its two sample drafts. Not on iPad: Word export and import, the visual editor (spec/drafts.md). Checked by `check-ipad.sh --run` and in the simulator |
+| Reminders and Calendar sync, AI helper | Later milestones (M6) |
 
 ## Checks
 

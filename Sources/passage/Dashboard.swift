@@ -14,19 +14,15 @@ struct DraftSummary: Identifiable {
     var id: URL { url }
 
     var daysLeft: Int? {
-        deadline.map { Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: $0).day ?? 0 }
+        DraftText.daysLeft(deadline)
     }
 
     static func load(_ items: [Drafts.Item], refs: [String: RefMeta]) -> [DraftSummary] {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
-        return items.map { it in
+        items.map { it in
             let text = (try? String(contentsOf: it.url, encoding: .utf8)) ?? ""
-            let p = Manuscript.parse(text)
-            let words = p.body.split(whereSeparator: { $0.isWhitespace }).filter { !$0.hasPrefix("#") && !$0.hasPrefix("[@") }.count
             let keys = Manuscript.citedKeys(text)
-            return DraftSummary(url: it.url, title: it.title, modified: it.modified, words: words,
-                                target: p.meta["target"].flatMap { Int($0.filter(\.isNumber)) },
-                                deadline: p.meta["deadline"].flatMap { f.date(from: $0) },
+            return DraftSummary(url: it.url, title: it.title, modified: it.modified, words: DraftText.wordCount(text),
+                                target: DraftText.target(text), deadline: DraftText.deadline(text),
                                 cited: keys.filter { refs[$0] != nil }, unknown: keys.filter { refs[$0] == nil })
         }
     }

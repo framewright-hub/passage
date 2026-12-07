@@ -18,6 +18,7 @@ struct ResultsColumn: View {
             case .reading: ReadingList()
             case .matrix: MatrixList()
             case .copied: CopiedList()
+            case .drafts: DraftList()
             case .settings: SettingsCategories()
             }
         }
@@ -139,6 +140,7 @@ struct CopyMenu: View {
 /// The detail column: the chosen passage with its actions and its page, a chosen document, or a settings page.
 struct DetailColumn: View {
     @EnvironmentObject var library: MobileLibrary
+    @EnvironmentObject var drafts: MobileDrafts
     @EnvironmentObject var model: SearchModel
     @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
@@ -149,6 +151,8 @@ struct DetailColumn: View {
                 SettingsPage(page: model.settingsPage)
             } else if model.section == .matrix, let d = library.docs.first(where: { $0.id == model.selectedDoc }) {
                 MatrixDetail(doc: d)
+            } else if model.section == .drafts {
+                if drafts.selected != nil { DraftEditor() } else { placeholder("Choose a draft or start a new one.") }
             } else if model.section == .matrix {
                 placeholder("Choose a paper to fill in its row of the matrix.")
             } else if [.all, .papers, .notes, .reading, .dashboard].contains(model.section) {

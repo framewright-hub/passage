@@ -39,6 +39,82 @@ struct PDFPageView: UIViewRepresentable {
     }
 }
 
+
+/// The draft's Markdown in a plain text view: undo, spelling, hardware keyboard, insertion at the cursor.
+/// Smart quotes and dashes are off, so Pandoc citations and the quotes the check compares stay as typed.
+struct DraftTextView: UIViewRepresentable {
+    @ObservedObject var drafts: MobileDrafts
+    let fontSize: CGFloat
+    let background: UIColor
+    let foreground: UIColor
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var parent: DraftTextView
+        init(_ p: DraftTextView) { parent = p }
+        func textViewDidChange(_ v: UITextView) { if parent.drafts.text != v.text { parent.drafts.text = v.text } }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextView {
+        let v = UITextView()
+        v.delegate = context.coordinator
+        v.smartQuotesType = .no
+        v.smartDashesType = .no
+        v.autocorrectionType = .default
+        v.spellCheckingType = .yes
+        v.alwaysBounceVertical = true
+        v.keyboardDismissMode = .interactive
+        v.textContainerInset = UIEdgeInsets(top: 16, left: 14, bottom: 40, right: 14)
+        v.text = drafts.text
+        v.accessibilityLabel = "Draft text"
+        let d = drafts
+        func range(_ r: NSRange) -> UITextRange? {
+            guard let a = v.position(from: v.beginningOfDocument, offset: r.location),
+                  let b = v.position(from: a, offset: r.length) else { return nil }
+            return v.textRange(from: a, to: b)
+        }
+        d.insertAtCursor = { [weak v] s in
+            guard let v, let r = range(v.selectedRange) else { d.text += s; return }
+            v.replace(r, withText: s)
+            if d.text != v.text { d.text = v.text }
+        }
+        d.selectInEditor = { [weak v] r in
+            guard let v, NSMaxRange(r) <= (v.text as NSString).length else { return }
+            v.becomeFirstResponder()
+            v.selectedRange = r
+            v.scrollRangeToVisible(r)
+        }
+        d.wrapSelection = { [weak v] before, after, sample in
+            guard let v, let r = range(v.selectedRange) else { d.text += before + sample + after; return }
+            let sel = (v.text as NSString).substring(with: v.selectedRange)
+            let inner = sel.isEmpty ? sample : sel
+            let start = v.selectedRange.location
+            v.replace(r, withText: before + inner + after)
+            v.selectedRange = NSRange(location: start + (before as NSString).length, length: (inner as NSString).length)
+            if d.text != v.text { d.text = v.text }
+        }
+        return v
+    }
+
+    func updateUIView(_ v: UITextView, context: Context) {
+        context.coordinator.parent = self
+        if v.text != drafts.text { v.text = drafts.text }
+        let font = UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        if v.font != font { v.font = font }
+        v.backgroundColor = background
+        v.textColor = foreground
+    }
+}
+
+/// The share sheet for an exported file.
+struct ActivityView: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+    func updateUIViewController(_ c: UIActivityViewController, context: Context) {}
+}
+
 extension View {
     /// The navigation bar title stays small on iPad: the column headers carry the title.
     func inlineTitle() -> some View { navigationBarTitleDisplayMode(.inline) }
@@ -59,6 +135,21 @@ struct PDFPageView: NSViewRepresentable {
         if v.document?.documentURL != url { v.document = PDFDocument(url: url) }
         PDFMarking.show(passage: passage, pageIndex: pageIndex, in: v)
     }
+}
+
+
+struct DraftTextView: NSViewRepresentable {
+    @ObservedObject var drafts: MobileDrafts
+    let fontSize: CGFloat
+    let background: NSColor
+    let foreground: NSColor
+    func makeNSView(context: Context) -> NSTextView { NSTextView() }
+    func updateNSView(_ v: NSTextView, context: Context) { if v.string != drafts.text { v.string = drafts.text } }
+}
+
+struct ActivityView: View {
+    let url: URL
+    var body: some View { Text(url.lastPathComponent) }
 }
 
 extension View {

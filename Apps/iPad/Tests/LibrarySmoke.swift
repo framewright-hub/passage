@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 // Runs the iPad app's library model on this Mac: index the sample library, search, copy.
 // Built and run by scripts/check-ipad.sh --run; compares with spec/golden/expected.json.
@@ -87,6 +88,35 @@ struct LibrarySmoke {
             && again.counts.docs == docsBefore && (hit?.path.hasPrefix(MobileLibrary.canonicalPath(movedTo)) ?? false)
             && FileManager.default.fileExists(atPath: hit?.path ?? "")
         print("moved folder: \(again.lastMoved) documents followed, \(st?.new ?? -1) read again, \(st?.skipped ?? -1) unchanged, \(st?.removed ?? -1) removed, result opens: \(followed)")
-        exit(same == queries.count && recorded && integrations && plan && followed ? 0 : 1)
+
+        // Drafts: the sample drafts, Check as the command line prints it (golden), the APA PDF, LaTeX for Overleaf.
+        let drafts = again.drafts
+        drafts.seedSample(from: movedTo.appendingPathComponent("Drafts"))
+        let wantCheck = golden["check"] as! [String: [String]]
+        var checkSame = 0
+        for item in drafts.items {
+            drafts.selected = item.url
+            drafts.check()
+            while drafts.checking { try? await Task.sleep(nanoseconds: 50_000_000) }
+            let got = drafts.checkItems.map(DraftText.line)
+            let name = item.url.deletingPathExtension().lastPathComponent
+            if got == wantCheck[name] { checkSame += 1 } else { print("DIFF check \(name):\n" + got.joined(separator: "\n")) }
+        }
+        drafts.selected = drafts.items.first { $0.title.contains("procedure") || $0.url.lastPathComponent.contains("procedure") }?.url
+        drafts.renderNow()
+        let pages = drafts.pdf.flatMap { CGDataProvider(data: $0 as CFData) }.flatMap { CGPDFDocument($0) }?.numberOfPages ?? 0
+        drafts.previewOpen = true
+        let previewPages = drafts.pages.count
+        let zip = drafts.exportLaTeX()
+        let zipSize = zip.flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? Int } ?? 0
+        let draftCount = drafts.items.count
+        drafts.newDraft()
+        let created = drafts.items.count == draftCount + 1 && drafts.target == 5000 && drafts.daysLeft == 30
+        if let u = drafts.selected { drafts.delete(u) }
+        let quote = DraftText.quote((await again.search("confidence and accuracy of eyewitnesses", filter: "papers") ?? [])[0])
+        let draftsOK = checkSame == wantCheck.count && pages >= 3 && previewPages == pages && drafts.problems.isEmpty && zipSize > 500 && created
+            && drafts.items.count == draftCount && quote.contains("[@")
+        print("drafts: check \(checkSame)/\(wantCheck.count) same as golden, PDF \(pages) pages, preview \(previewPages) pages, LaTeX zip \(zipSize) bytes, new draft \(created), quote \(quote.suffix(40)) -> \(draftsOK)")
+        exit(same == queries.count && recorded && integrations && plan && followed && draftsOK ? 0 : 1)
     }
 }

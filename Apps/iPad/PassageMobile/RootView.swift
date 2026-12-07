@@ -26,6 +26,7 @@ struct RootView: View {
 struct Sidebar: View {
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var study: MobileStudy
+    @EnvironmentObject var drafts: MobileDrafts
     @EnvironmentObject var model: SearchModel
     @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
@@ -46,6 +47,9 @@ struct Sidebar: View {
             SwiftUI.Section("Your Work") {
                 row(.highlights, count: library.docs.reduce(0) { $0 + $1.annotations })
                 row(.copied, count: library.copied.count)
+            }
+            SwiftUI.Section("Write") {
+                row(.drafts, count: drafts.items.count)
             }
             row(.settings, count: 0)
         }
