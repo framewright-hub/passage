@@ -1,12 +1,27 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - Search: results with the same score now always come in the same order. Before, their order could change from one search to the next.
 - Drafts: Cite and Quote never put a citation inside another one. With the cursor inside `[@key, p. 4]` or `@key`, the new citation goes right after it.
 - AI Helper: permission to send passages to your own server (Other, OpenAI compatible) is now kept per server address, so pointing Passage at a different server asks again. If you had allowed your server before, Passage asks once more.
 - AI Helper: API keys are saved for this device only (`WhenUnlockedThisDeviceOnly`), so they no longer travel in a backup to another device.
 - For developers: the platform-neutral code moved to `Sources/PassageCore`, ready for an iPad app ([ADR 0001](docs/adr/0001-passage-core.md)). `scripts/check-core.sh` checks that it builds on its own; `spec/` describes the formats every Passage app shares, and `scripts/golden.sh` runs the golden tests on the sample library.
+
+## 0.5.0
+
+- Shortcuts, Siri and Spotlight: five actions. Find in Passage, Quote from Passage (quote and citation, citation only or narrative, without opening the window), Cite Paper, Add to Reading List (with a due date) and Open Paper (on a page). Papers can be picked from the library in Shortcuts by title, author or citation key. Siri phrases such as "Quote from Passage" and "Search Passage".
+- Apple Intelligence: the literature matrix gets its rows as three typed fields from the on-device model, so a row no longer fails on an answer that is not valid JSON.
+- Apple Intelligence: Ask Your Library can search again. When the first passages do not answer the question, the model searches your library in its own words (up to three times, at most four more passages); those passages are numbered after the first ones and listed with the answer.
+- Building: with Xcode installed, `build-app.sh` adds the metadata the Shortcuts actions need. A build with Command Line Tools only works as before, without the actions.
+- Tests: passage organize-selftest also checks the matrix row parser and the numbering of passages found by the search tool.
+
+## 0.4.4
+
+- Settings, Appearance: the Passage style, drawn from the app icon (the same palette as Passage on iPad). Paper cards on a mist of the icon's indigo, ink text, the highlighter yellow for highlights. Unlike the other styles it has a light and a dark version and follows the Light or dark setting.
+- The Passage style uses the palette's ink and muted colours for text instead of the system greys, so every text and background pair passes WCAG AA (4.5:1) in light and dark. Selected rows keep white text.
+- PDF pages stay light paper in the Passage style, also in dark mode.
+- Done, overdue and error colours, and the window accent in a few places that still used the system colour, now follow the chosen style.
 
 ## 0.4.3
 

@@ -2,12 +2,6 @@ import SwiftUI
 import PDFKit
 import Combine
 
-/// Local view state without the @State macro (the command line tools have no SwiftUI macro plugin).
-final class Box<T>: ObservableObject {
-    @Published var value: T
-    init(_ v: T) { value = v }
-}
-
 enum SidebarSection: Hashable { case dashboard, search, all, papers, notes, highlights, copied, drafts, ask, reading, matrix, settings }
 
 /// State of the main window that is not shared with the quick panel.
@@ -123,9 +117,9 @@ struct MainView: View {
                 }
             }
         }
-        .tint(look.accent)
+        .tint(look.tint)
         .frame(minWidth: 1000, minHeight: 620)
-        .sheet(isPresented: $setup.showing) { SetupWizardView(lib: lib).tint(look.accent) }
+        .sheet(isPresented: $setup.showing) { SetupWizardView(lib: lib).tint(look.tint) }
         .background {
             // Command-F jumps to the search field from anywhere in the window
             Button("") { model.section = .search; model.focusSearch += 1 }.keyboardShortcut("f", modifiers: .command).hidden()
@@ -205,12 +199,12 @@ struct Sidebar: View {
                         Spacer()
                         if updater.available != nil {
                             Text("Update").font(.caption.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(Capsule().fill(Color.accentColor)).foregroundStyle(.white)
+                                .background(Capsule().fill(Appearance.shared.tint)).foregroundStyle(.white)
                         }
                     }
                     .padding(.horizontal, 10).padding(.vertical, 7)
                     .contentShape(Rectangle())
-                    .background(RoundedRectangle(cornerRadius: 7).fill(model.section == .settings ? Color.accentColor.opacity(0.2) : .clear))
+                    .background(RoundedRectangle(cornerRadius: 7).fill(model.section == .settings ? Appearance.shared.accent.opacity(0.2) : .clear))
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(",", modifiers: .command)
@@ -246,7 +240,7 @@ struct IndexStatus: View {
                         .buttonStyle(.borderless).help("Update the index now")
                 }
             }
-            if let p = lib.problem { Text(p).foregroundStyle(.red) }
+            if let p = lib.problem { Text(p).foregroundStyle(Appearance.shared.danger) }
         }
         .font(.caption)
         .padding(10)
@@ -423,7 +417,7 @@ struct KindIcon: View {
     let isNote: Bool
     var body: some View {
         if isNote { Image(systemName: "note.text").foregroundStyle(.orange) }
-        else if kind == "highlight" { Image(systemName: "highlighter").foregroundStyle(.yellow) }
+        else if kind == "highlight" { Image(systemName: "highlighter").foregroundStyle(Appearance.shared.highlight) }
         else if kind == "comment" { Image(systemName: "text.bubble").foregroundStyle(.orange) }
         else { Image(systemName: "doc.richtext").foregroundStyle(.secondary) }
     }
@@ -434,16 +428,16 @@ struct DocList: View {
     @ObservedObject var model: MainModel
     let docs: [DocRow]
     let title: String
-    @StateObject private var filter = Box("")
+    @State private var filter = ""
 
     var shown: [DocRow] {
-        let f = filter.value.lowercased()
+        let f = filter.lowercased()
         return f.isEmpty ? docs : docs.filter { ($0.title + " " + $0.byline).lowercased().contains(f) }
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Filter by title or author", text: $filter.value)
+            TextField("Filter by title or author", text: $filter)
                 .textFieldStyle(.roundedBorder).padding(10)
             if docs.isEmpty {
                 ContentUnavailableView {
@@ -468,7 +462,7 @@ struct DocList: View {
                                 Label("\(d.passages)", systemImage: "text.alignleft")
                                 if d.annotations > 0 { Label("\(d.annotations)", systemImage: "highlighter") }
                             }
-                            .font(.caption).foregroundStyle(.tertiary)
+                            .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 4).tag(d.id).id(d.id)
@@ -502,7 +496,7 @@ struct HighlightList: View {
                         SwiftUI.Section(title) {
                             ForEach(hits) { h in
                                 HStack(alignment: .top, spacing: 8) {
-                                    RoundedRectangle(cornerRadius: 2).fill(Color.yellow.opacity(0.8)).frame(width: 4)
+                                    RoundedRectangle(cornerRadius: 2).fill(Appearance.shared.highlight.opacity(0.8)).frame(width: 4)
                                     PassageRow(lib: lib, hit: h, showTitle: false)
                                 }
                                 .tag(h.id)
@@ -681,7 +675,7 @@ struct PassageDetail: View {
             Text(hit.kind == "highlight" ? "YOUR HIGHLIGHT" : "SELECTED PASSAGE")
                 .font(look.ui(11, .semibold)).tracking(0.6).foregroundStyle(look.readingText.opacity(0.6))
             HStack(alignment: .top, spacing: 14) {
-                RoundedRectangle(cornerRadius: 2).fill(hit.kind == "highlight" ? Color.yellow : look.accent).frame(width: 3)
+                RoundedRectangle(cornerRadius: 2).fill(hit.kind == "highlight" ? look.highlight : look.accent).frame(width: 3)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\u{201C}\(hit.text)\u{201D}").font(look.reading(17)).lineSpacing(look.leading)
                         .foregroundStyle(look.readingText).textSelection(.enabled)
@@ -839,17 +833,17 @@ struct NoteText: View {
     @ObservedObject var lib: Library
     let path: String
     let focus: String?
-    @StateObject private var paragraphs = Box([Hit]())
+    @State private var paragraphs = [Hit]()
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    ForEach(paragraphs.value) { p in
+                    ForEach(paragraphs) { p in
                         Text(p.text).font(Appearance.shared.reading(15)).lineSpacing(Appearance.shared.leading)
                             .foregroundStyle(Appearance.shared.readingText).textSelection(.enabled)
                             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 6).fill(p.text == focus ? Color.yellow.opacity(0.25) : .clear))
+                            .background(RoundedRectangle(cornerRadius: 6).fill(p.text == focus ? Appearance.shared.highlight.opacity(0.25) : .clear))
                             .id(p.id)
                     }
                 }
@@ -865,7 +859,7 @@ struct NoteText: View {
     func load(_ proxy: ScrollViewProxy) {
         guard let d = lib.docs.first(where: { $0.path == path }) else { return }
         lib.passages(of: d) { ps in
-            paragraphs.value = ps
+            paragraphs = ps
             if let f = ps.first(where: { $0.text == focus }) {
                 DispatchQueue.main.async { withAnimation { proxy.scrollTo(f.id, anchor: .center) } }
             }

@@ -34,7 +34,7 @@ struct ResultRow: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Color.accentColor.opacity(0.18) : .clear))
+        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Appearance.shared.accent.opacity(0.18) : .clear))
         .contentShape(Rectangle())
     }
 }
@@ -109,7 +109,7 @@ struct SearchView: View {
             Divider()
             HStack(spacing: 14) {
                 if !state.flash.isEmpty {
-                    Label(state.flash, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    Label(state.flash, systemImage: "checkmark.circle.fill").foregroundStyle(Appearance.shared.success)
                 } else {
                     Text("↩ quote + citation").foregroundStyle(.secondary)
                     Text("⌘↩ citation").foregroundStyle(.secondary)

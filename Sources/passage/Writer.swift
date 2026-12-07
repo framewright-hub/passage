@@ -310,9 +310,9 @@ struct DraftList: View {
 struct DraftEditor: View {
     @ObservedObject var drafts: Drafts
     @ObservedObject var lib: Library
-    @StateObject var showCite = Box(false)
-    @StateObject private var showPreview = Box(true)
-    @StateObject private var showCheck = Box(false)
+    @State var showCite = false
+    @State private var showPreview = true
+    @State private var showCheck = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -331,7 +331,7 @@ struct DraftEditor: View {
                 } else {
                     MarkdownEditor(drafts: drafts).frame(minWidth: 320)
                 }
-                if showPreview.value {
+                if showPreview {
                     PDFDataView(data: drafts.pdf).frame(minWidth: 300)
                 }
             }
@@ -375,16 +375,16 @@ struct DraftEditor: View {
                                : "Saved. The arrow lets you go back to this version later.")
             .background { Button("") { drafts.save() }.keyboardShortcut("s", modifiers: .command).hidden() }
             if drafts.mode == "text" { insertMenu }
-            Button { showCite.value = true } label: { Label("Cite", systemImage: "quote.bubble") }
+            Button { showCite = true } label: { Label("Cite", systemImage: "quote.bubble") }
                 .keyboardShortcut("k", modifiers: [.command, .shift])
                 .help("Find a passage and insert its citation (Shift-Command-K)")
-                .popover(isPresented: $showCite.value, arrowEdge: .bottom) { CitePicker(lib: lib, drafts: drafts) { showCite.value = false } }
-            Button { drafts.check(); showCheck.value = true } label: { Label("Check", systemImage: "checklist") }
+                .popover(isPresented: $showCite, arrowEdge: .bottom) { CitePicker(lib: lib, drafts: drafts) { showCite = false } }
+            Button { drafts.check(); showCheck = true } label: { Label("Check", systemImage: "checklist") }
                 .help("Check citations, references and quotes before handing in")
-                .popover(isPresented: $showCheck.value, arrowEdge: .bottom) {
+                .popover(isPresented: $showCheck, arrowEdge: .bottom) {
                     if drafts.checking { ProgressView().padding(40) } else {
                         CheckPanel(items: drafts.checkItems) { item in
-                            showCheck.value = false
+                            showCheck = false
                             if let a = item.anchor { drafts.reveal(a) }
                         }
                     }
@@ -400,7 +400,7 @@ struct DraftEditor: View {
                 }
             } label: { Label("Export", systemImage: "arrow.down.doc") }
             .fixedSize()
-            Toggle(isOn: $showPreview.value) { Label("Preview", systemImage: "doc.richtext") }.toggleStyle(.button)
+            Toggle(isOn: $showPreview) { Label("Preview", systemImage: "doc.richtext") }.toggleStyle(.button)
         }
         .labelStyle(style)
     }
@@ -436,7 +436,7 @@ extension DraftEditor {
                 Button("Italic") { drafts.insertMarkup("*", "*", "italic text") }.keyboardShortcut("i")
             }
             Section {
-                Button("Citation from Your Library…") { showCite.value = true }
+                Button("Citation from Your Library…") { showCite = true }
             }
         } label: { Label("Insert", systemImage: "plus.square") }
         .fixedSize()
@@ -449,23 +449,23 @@ struct CitePicker: View {
     @ObservedObject var lib: Library
     @ObservedObject var drafts: Drafts
     var done: () -> Void
-    @StateObject private var query = Box("")
-    @StateObject private var hits = Box<[Hit]>([])
+    @State private var query = ""
+    @State private var hits: [Hit] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Describe the passage you want to cite", text: $query.value)
+            TextField("Describe the passage you want to cite", text: $query)
                 .textFieldStyle(.roundedBorder)
-                .onChange(of: query.value) { _, q in
-                    lib.search(q, limit: 8) { r in if q == query.value { hits.value = r.filter { !lib.isNote($0) } } }
+                .onChange(of: query) { _, q in
+                    lib.search(q, limit: 8) { r in if q == query { hits = r.filter { !lib.isNote($0) } } }
                 }
-            if hits.value.isEmpty {
-                Text(query.value.count < 3 ? "Type a few words." : "No passages found.").foregroundStyle(.secondary).font(.callout)
+            if hits.isEmpty {
+                Text(query.count < 3 ? "Type a few words." : "No passages found.").foregroundStyle(.secondary).font(.callout)
                     .frame(maxWidth: .infinity, minHeight: 60)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(hits.value, id: \.chunkID) { h in
+                    ForEach(hits, id: \.chunkID) { h in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(h.text).lineLimit(3).font(.callout)
                             HStack {
@@ -601,7 +601,7 @@ struct GoalView: View {
             }
             if let d = drafts.daysLeft {
                 Text(DraftText.dueText(d))
-                    .foregroundStyle(d < 0 ? .red : d <= 3 ? .orange : .secondary)
+                    .foregroundStyle(d < 0 ? Appearance.shared.danger : d <= 3 ? .orange : .secondary)
             }
         }
         .foregroundStyle(.secondary)

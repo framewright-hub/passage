@@ -332,7 +332,7 @@ struct OrganizeSheet: View {
                 ProgressView()
                 Spacer()
             case .done:
-                Label("Done", systemImage: "checkmark.circle.fill").font(.title3.weight(.semibold)).foregroundStyle(.green)
+                Label("Done", systemImage: "checkmark.circle.fill").font(.title3.weight(.semibold)).foregroundStyle(Appearance.shared.success)
                 Text(o.message).font(.callout).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 HStack {
@@ -415,17 +415,17 @@ struct OrganizeSheet: View {
 struct FolderNameField: View {
     let name: String
     @ObservedObject var o: Organizer
-    @StateObject private var text: Box<String>
+    @State private var text: String
 
     init(name: String, o: Organizer) {
         self.name = name; self.o = o
-        _text = StateObject(wrappedValue: Box(name))
+        _text = State(initialValue: name)
     }
 
     var body: some View {
-        TextField("Folder name", text: $text.value)
+        TextField("Folder name", text: $text)
             .textFieldStyle(.plain).font(.callout.weight(.semibold))
-            .onSubmit { o.rename(name, to: text.value) }
+            .onSubmit { o.rename(name, to: text) }
             .help("Edit the name and press Return")
     }
 }
