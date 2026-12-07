@@ -7,3 +7,5 @@ models/
 .DS_Store
 *.xcodeproj
 .swiftpm/
+Apps/iPad/Resources/
+Apps/iPad/*.xcodeproj

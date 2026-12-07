@@ -13,6 +13,9 @@ Rules the tests cover: one, two and three or more authors (et al.), no date (n.d
 quotation marks), page ranges with an en dash and pp., quotes of 40 words or more as block quotes without
 quotation marks, and 2020a and 2020b for two works by the same authors in the same year.
 
+A result from the student's own notes is not a source: the apps copy the note text as it is and show
+"your note" as its citation; the command line prints `[your note]`.
+
 Citation keys follow the Better BibTeX default when none is stored: first author's family name, year, first
 title word that is not a stop word (`ortega2023initial`).
 
