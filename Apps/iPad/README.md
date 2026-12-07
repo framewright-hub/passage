@@ -12,7 +12,7 @@ with the views in `PassageMobile/`. The design is in [DESIGN.md](DESIGN.md).
 | Flow in the simulator | Sample library indexed on the device (12 documents, 115 passages, the scanned paper read with text recognition), search, passage marked on its page, copy as on the Mac, Copied kept across launches |
 | Real iPad | Not yet tried |
 | Word notes (.docx) | Skipped on iPad until Passage has its own reader; the status line says so |
-| Index paths | The index keeps absolute paths. The app's container path changes when the app is reinstalled or updated, so the library is read again then |
+| Index paths | When the app's folders move (update, reinstall) or a chosen folder comes back at a new path, the index follows them instead of reading the papers again (spec/index.md, Paths). Checked by `check-ipad.sh --run` and in the simulator |
 | Reading list, matrix, dashboard, drafts, reminders, AI helper | Later milestones (M5, M6) |
 
 ## Checks

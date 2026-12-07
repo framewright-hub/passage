@@ -24,6 +24,14 @@ relying on the system copy.
 (a passage of a note). `page_label` is the page number printed on the page when the PDF has one, else the
 page index plus one; it is what citations use.
 
+## Paths
+
+`docs.path` is the full path as the file system lists it (on Apple systems a folder under /var is listed as
+/private/var). On iPadOS and Android an app's own folders can move when the app is updated or reinstalled, and a folder
+the student chose can come back at a new path. The app keeps the folder each source was read from in `meta`
+(`root.pdfs`, `root.notes`, in the same canonical form) and, when it has moved, rewrites the beginning of the paths under
+it before the next update (`Store.relocateFolder`), so the files count as unchanged and keep their passages and vectors.
+
 ## Order of indexing
 
 Files are indexed in order of their full path (plain string comparison): the PDF folder first, then Zotero

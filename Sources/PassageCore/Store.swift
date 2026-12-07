@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 
 /// One source document: a PDF from a folder or a Zotero attachment, or a Markdown note.
 struct DocMeta {
@@ -74,6 +75,20 @@ final class Store {
         let s = try db.prepare("UPDATE docs SET path=? WHERE path=?")
         s.bind(1, new); s.bind(2, old)
         try s.run()
+    }
+
+    /// A whole folder is now at another path (on iPadOS the app's container moves when the app is reinstalled or
+    /// updated, and a folder from the document picker can resolve to a new path): documents under `old` keep their
+    /// passages, highlights and vectors under `new`, so nothing is read again. Returns how many documents moved.
+    @discardableResult
+    func relocateFolder(from old: String, to new: String) throws -> Int {
+        let o = old.hasSuffix("/") ? old : old + "/", n = new.hasSuffix("/") ? new : new + "/"
+        guard o != n else { return 0 }
+        // substr instead of LIKE, so a % or _ in a folder name is not read as a pattern
+        let s = try db.prepare("UPDATE docs SET path = ? || substr(path, length(?) + 1) WHERE substr(path, 1, length(?)) = ?")
+        s.bind(1, n); s.bind(2, o); s.bind(3, o); s.bind(4, o)
+        try s.run()
+        return Int(sqlite3_changes(db.handle))
     }
 
     func deleteDoc(path: String) throws {

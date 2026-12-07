@@ -9,8 +9,7 @@ struct LibrarySmoke {
         guard args.count == 3 else { print("usage: LibrarySmoke SAMPLE_LIBRARY_DIR SUPPORT_DIR"); exit(2) }
         let sample = URL(fileURLWithPath: args[1]), support = URL(fileURLWithPath: args[2])
         let lib = MobileLibrary(supportDir: support)
-        lib.choose(.pdfs, url: sample.appendingPathComponent("Papers"))
-        lib.choose(.notes, url: sample.appendingPathComponent("Notes"))
+        lib.choose([.pdfs: sample.appendingPathComponent("Papers"), .notes: sample.appendingPathComponent("Notes")])
         while lib.indexing != nil { try? await Task.sleep(nanoseconds: 100_000_000) }
         if let p = lib.problem { print("FAIL index: \(p)"); exit(1) }
         print("indexed \(lib.counts.docs) documents, \(lib.counts.chunks) passages: \(lib.status)")
@@ -39,6 +38,21 @@ struct LibrarySmoke {
         print("notes filter: \(papers.count) results, all notes: \(papers.allSatisfy { MobileLibrary.isNote($0) })")
         let recorded = lib.copied.count == min(before + 1, 200)
         print("recorded in Copied: \(recorded)")
-        exit(same == queries.count && recorded ? 0 : 1)
+
+        // The folder moves, as the app's container does on iPadOS after an update: nothing is read again.
+        let docsBefore = lib.counts.docs
+        let movedTo = sample.deletingLastPathComponent().appendingPathComponent("moved").appendingPathComponent(sample.lastPathComponent)
+        try! FileManager.default.createDirectory(at: movedTo.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try! FileManager.default.moveItem(at: sample, to: movedTo)
+        let again = MobileLibrary(supportDir: support)
+        again.choose([.pdfs: movedTo.appendingPathComponent("Papers"), .notes: movedTo.appendingPathComponent("Notes")])
+        while again.indexing != nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+        let st = again.lastStats
+        let hit = (await again.search("are confident witnesses usually right", filter: "all") ?? []).first
+        let followed = st?.new == 0 && st?.removed == 0 && again.lastMoved == Int(docsBefore)
+            && again.counts.docs == docsBefore && (hit?.path.hasPrefix(MobileLibrary.canonicalPath(movedTo)) ?? false)
+            && FileManager.default.fileExists(atPath: hit?.path ?? "")
+        print("moved folder: \(again.lastMoved) documents followed, \(st?.new ?? -1) read again, \(st?.skipped ?? -1) unchanged, \(st?.removed ?? -1) removed, result opens: \(followed)")
+        exit(same == queries.count && recorded && followed ? 0 : 1)
     }
 }

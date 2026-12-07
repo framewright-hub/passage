@@ -13,6 +13,9 @@ final class MobileLibrary: ObservableObject {
     @Published private(set) var indexing: (done: Int, total: Int)?
     @Published private(set) var status = ""
     @Published private(set) var problem: String?
+    /// The last update: how many files were read, left as they were, moved with their folder, or removed.
+    @Published private(set) var lastStats: IndexStats?
+    @Published private(set) var lastMoved = 0
     @Published private(set) var copied: [CopyEntry] = []
     @Published var usingSample = false
 
@@ -56,10 +59,15 @@ final class MobileLibrary: ObservableObject {
 
     // MARK: Sources
 
-    func choose(_ source: Source, url: URL) {
-        Access.remember(url, key: "mobile.\(source.rawValue)")
-        folders[source] = url
-        if source == .pdfs { usingSample = false; UserDefaults.standard.set(false, forKey: "mobile.sample") }
+    func choose(_ source: Source, url: URL) { choose([source: url]) }
+
+    /// Several sources at once, read in one update.
+    func choose(_ choices: [Source: URL]) {
+        for (source, url) in choices {
+            Access.remember(url, key: "mobile.\(source.rawValue)")
+            folders[source] = url
+        }
+        if choices[.pdfs] != nil { usingSample = false; UserDefaults.standard.set(false, forKey: "mobile.sample") }
         update()
     }
 
@@ -104,6 +112,7 @@ final class MobileLibrary: ObservableObject {
         work.async { [weak self] in
             do {
                 let store = try self?.store ?? Store(path: path)
+                let moved = try Self.followMovedFolders(store: store, pdfs: pdfs, notes: notes)
                 let embedder = try Embedder(model: model.path)
                 let stats = try Indexer.run(store: store, embedder: embedder, pdfs: pdfs, zotero: nil, notes: notes,
                                             progress: { done, total in
@@ -117,6 +126,7 @@ final class MobileLibrary: ObservableObject {
                     guard let self else { return }
                     self.docs = docs; self.counts = (c.docs, c.chunks)
                     self.indexing = nil; self.problem = nil
+                    self.lastStats = stats; self.lastMoved = moved
                     let failed = max(0, stats.failed - skippedWord)
                     var parts: [String] = []
                     if failed > 0 { parts.append("\(failed) files could not be read") }
@@ -132,6 +142,33 @@ final class MobileLibrary: ObservableObject {
                 }
             }
         }
+    }
+
+    /// The index keeps full paths, like the Mac's. On iPadOS the app's own folders move when the app is reinstalled or
+    /// updated, and a folder from the document picker can resolve to a new path. The folder each source was read from is
+    /// kept in the index's meta table; when it has moved, the documents under it move with it before the update, so they
+    /// count as unchanged instead of being read again. Runs on the library queue. Returns how many documents moved.
+    nonisolated static func followMovedFolders(store: Store, pdfs: URL?, notes: URL?) throws -> Int {
+        var moved = 0
+        for (key, url) in [("root.pdfs", pdfs), ("root.notes", notes)] {
+            guard let url else { continue }
+            let now = canonicalPath(url)
+            if let before = store.meta(key), before != now {
+                moved += try store.relocateFolder(from: before, to: now)
+            }
+            try store.setMeta(key, now)
+        }
+        return moved
+    }
+
+    /// The folder's path in the form the file system reports for the files in it. Folders under /var are listed with
+    /// /private/var paths (it is a symbolic link), and the app's own folders on an iPad are under /var, so the plain path
+    /// would never match the stored ones. Foundation's resolvingSymlinksInPath drops /private, so realpath(3) is used.
+    nonisolated static func canonicalPath(_ url: URL) -> String {
+        let p = url.standardizedFileURL.path
+        guard let r = realpath(p, nil) else { return p }
+        defer { free(r) }
+        return String(cString: r)
     }
 
     /// Word, RTF and OpenDocument notes: iPadOS has no reader for them in its text system, so the core skips them
