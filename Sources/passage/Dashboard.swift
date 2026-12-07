@@ -170,7 +170,7 @@ struct DashboardView: View {
                 }
                 .font(.callout)
                 Text(value).font(look.ui(26, .semibold)).monospacedDigit()
-                Text(note).font(.caption).foregroundStyle(warn ? .red : .secondary).lineLimit(1)
+                Text(note).font(.caption).foregroundStyle(warn ? Appearance.shared.danger : .secondary).lineLimit(1)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -245,7 +245,7 @@ struct DashboardView: View {
                         } label: {
                             HStack(alignment: .top, spacing: 9) {
                                 Image(systemName: done ? "checkmark.circle.fill" : "\(i + 1).circle")
-                                    .font(.title3).foregroundStyle(done ? Color.green : look.accent)
+                                    .font(.title3).foregroundStyle(done ? Appearance.shared.success : look.accent)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(s.title).font(.callout.weight(.semibold))
                                     Text(s.detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
@@ -288,7 +288,7 @@ struct DashboardView: View {
                             Text(s.title).font(.callout.weight(.medium)).lineLimit(1)
                             Spacer()
                             if let d = s.daysLeft {
-                                Text(dueText(d)).font(.caption).foregroundStyle(d < 0 ? .red : d <= 3 ? .orange : .secondary)
+                                Text(dueText(d)).font(.caption).foregroundStyle(d < 0 ? Appearance.shared.danger : d <= 3 ? .orange : .secondary)
                             }
                         }
                         if let t = s.target, t > 0 {
@@ -348,7 +348,7 @@ struct DashboardView: View {
                         Spacer()
                         if let due = e.due {
                             let days = Calendar.current.dateComponents([.day], from: today, to: due).day ?? 0
-                            Text(dueText(days)).font(.caption).foregroundStyle(days < 0 ? .red : days <= 2 ? .orange : .secondary)
+                            Text(dueText(days)).font(.caption).foregroundStyle(days < 0 ? Appearance.shared.danger : days <= 2 ? .orange : .secondary)
                         } else {
                             Text("reading").font(.caption).foregroundStyle(.secondary)
                         }

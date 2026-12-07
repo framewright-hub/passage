@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.4
+
+- Settings, Appearance: the Passage style, drawn from the app icon (the same palette as Passage on iPad). Paper cards on a mist of the icon's indigo, ink text, the highlighter yellow for highlights. Unlike the other styles it has a light and a dark version and follows the Light or dark setting.
+- The Passage style uses the palette's ink and muted colours for text instead of the system greys, so every text and background pair passes WCAG AA (4.5:1) in light and dark. Selected rows keep white text.
+- PDF pages stay light paper in the Passage style, also in dark mode.
+- Done, overdue and error colours, and the window accent in a few places that still used the system colour, now follow the chosen style.
+
 ## 0.4.3
 
 - Highlights: fixes the layout of 0.4.2, where the sidebar and the buttons could be pushed out of the window. The PDF preview is now as tall as the window leaves room for and scrolls with the card.

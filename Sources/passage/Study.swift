@@ -222,7 +222,7 @@ struct ReadingList: View {
                     HStack {
                         Text(d.byline).lineLimit(1)
                         Spacer()
-                        if let due = e.due { Text(due.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(due < Calendar.current.startOfDay(for: Date()) ? .red : .secondary) }
+                        if let due = e.due { Text(due.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(due < Calendar.current.startOfDay(for: Date()) ? Appearance.shared.danger : .secondary) }
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }

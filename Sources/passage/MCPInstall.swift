@@ -149,7 +149,7 @@ struct MCPSettingsSection: View {
     func card(_ title: String, _ subtitle: String, _ icon: String, installed: Bool,
               add: @escaping () throws -> Void, remove: @escaping () throws -> Void, after: String) -> some View {
         OptionCard(icon: icon, title: title, subtitle: subtitle, done: installed, minHeight: 108) {
-            Text(installed ? "Passage is added." : "Not added.").font(.caption).foregroundStyle(installed ? .green : .secondary)
+            Text(installed ? "Passage is added." : "Not added.").font(.caption).foregroundStyle(installed ? Appearance.shared.success : .secondary)
             HStack {
                 if installed {
                     Button("Remove") { run(remove, "Removed from \(title).") }

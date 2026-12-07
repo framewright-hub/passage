@@ -332,7 +332,7 @@ struct OrganizeSheet: View {
                 ProgressView()
                 Spacer()
             case .done:
-                Label("Done", systemImage: "checkmark.circle.fill").font(.title3.weight(.semibold)).foregroundStyle(.green)
+                Label("Done", systemImage: "checkmark.circle.fill").font(.title3.weight(.semibold)).foregroundStyle(Appearance.shared.success)
                 Text(o.message).font(.callout).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 HStack {

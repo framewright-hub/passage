@@ -902,7 +902,7 @@ struct GoalView: View {
             }
             if let d = drafts.daysLeft {
                 Text(d > 1 ? "\(d) days left" : d == 1 ? "due tomorrow" : d == 0 ? "due today" : "\(-d) days late")
-                    .foregroundStyle(d < 0 ? .red : d <= 3 ? .orange : .secondary)
+                    .foregroundStyle(d < 0 ? Appearance.shared.danger : d <= 3 ? .orange : .secondary)
             }
         }
         .foregroundStyle(.secondary)

@@ -163,7 +163,7 @@ struct CheckPanel: View {
     @ViewBuilder private func row(_ i: CheckItem) -> some View {
         let content = HStack(alignment: .top, spacing: 8) {
             Image(systemName: i.level == .ok ? "checkmark.circle.fill" : i.level == .warning ? "exclamationmark.triangle.fill" : "xmark.octagon.fill")
-                .foregroundStyle(i.level == .ok ? .green : i.level == .warning ? .orange : .red)
+                .foregroundStyle(i.level == .ok ? Appearance.shared.success : i.level == .warning ? .orange : Appearance.shared.danger)
             VStack(alignment: .leading, spacing: 2) {
                 Text(i.title).font(.callout.weight(.medium)).multilineTextAlignment(.leading)
                 Text(i.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -171,12 +171,12 @@ struct CheckPanel: View {
             }
             Spacer(minLength: 0)
             if i.anchor != nil {
-                Image(systemName: "arrow.right.circle").foregroundStyle(hover.value == i.id ? Color.accentColor : Color.secondary.opacity(0.6))
+                Image(systemName: "arrow.right.circle").foregroundStyle(hover.value == i.id ? Appearance.shared.accent : Color.secondary.opacity(0.6))
             }
         }
         .padding(.horizontal, 6).padding(.vertical, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 6).fill(hover.value == i.id && i.anchor != nil ? Color.accentColor.opacity(0.1) : .clear))
+        .background(RoundedRectangle(cornerRadius: 6).fill(hover.value == i.id && i.anchor != nil ? Appearance.shared.accent.opacity(0.1) : .clear))
         .contentShape(Rectangle())
         if i.anchor != nil {
             Button { onSelect(i) } label: { content }

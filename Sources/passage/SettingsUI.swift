@@ -21,7 +21,7 @@ struct OptionCard<Accessory: View>: View {
             HStack {
                 Image(systemName: icon).font(.title3).foregroundStyle(selected ? look.accent : .secondary)
                 Spacer()
-                if done { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                if done { Image(systemName: "checkmark.circle.fill").foregroundStyle(Appearance.shared.success) }
             }
             Text(title).font(.callout.weight(.semibold)).multilineTextAlignment(.leading)
             if !subtitle.isEmpty {
@@ -193,11 +193,11 @@ struct SettingsHome: View {
 
     @ViewBuilder func badge(_ s: State) -> some View {
         switch s {
-        case .ok: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help("Set up")
+        case .ok: Image(systemName: "checkmark.circle.fill").foregroundStyle(Appearance.shared.success).help("Set up")
         case .attention: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).help("Needs attention")
         case .new:
             Text("New").font(.caption.weight(.semibold)).padding(.horizontal, 7).padding(.vertical, 2)
-                .background(Capsule().fill(look.accent)).foregroundStyle(.white)
+                .background(Capsule().fill(look.tint)).foregroundStyle(.white)
         case .neutral: EmptyView()
         }
     }
@@ -616,7 +616,7 @@ struct UpdatesPane: View {
             HStack(alignment: .center, spacing: 14) {
                 Image(systemName: updater.available == nil ? "checkmark.seal.fill" : "arrow.down.circle.fill")
                     .font(.system(size: 30))
-                    .foregroundStyle(updater.available == nil ? Color.green : Appearance.shared.accent)
+                    .foregroundStyle(updater.available == nil ? Appearance.shared.success : Appearance.shared.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(updater.available.map { "Passage \($0) is available" } ?? "Passage \(appVersion)").font(.headline)
                     Text(updater.status ?? updater.lastCheck.map { "Last checked \($0.formatted(date: .abbreviated, time: .shortened))" }

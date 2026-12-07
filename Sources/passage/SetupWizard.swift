@@ -123,9 +123,9 @@ struct SetupProgressRing: View {
         ZStack {
             Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 2.5)
             Circle().trim(from: 0, to: CGFloat(percent) / 100)
-                .stroke(percent >= 100 ? Color.green : Color.accentColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .stroke(percent >= 100 ? Appearance.shared.success : Appearance.shared.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            if percent >= 100 { Image(systemName: "checkmark").font(.system(size: 7, weight: .bold)).foregroundStyle(.green) }
+            if percent >= 100 { Image(systemName: "checkmark").font(.system(size: 7, weight: .bold)).foregroundStyle(Appearance.shared.success) }
         }
         .frame(width: 16, height: 16)
         .animation(.spring(response: 0.4, dampingFraction: 1), value: percent)
@@ -179,7 +179,7 @@ struct SetupWizardView: View {
                             Spacer()
                         }
                         .padding(.vertical, 5).padding(.horizontal, 8)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(s == setup.current ? Color.accentColor.opacity(0.18) : .clear))
+                        .background(RoundedRectangle(cornerRadius: 6).fill(s == setup.current ? Appearance.shared.accent.opacity(0.18) : .clear))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -193,11 +193,11 @@ struct SetupWizardView: View {
             // step content
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
-                    Image(systemName: setup.current.icon).font(.title2).foregroundStyle(Color.accentColor)
+                    Image(systemName: setup.current.icon).font(.title2).foregroundStyle(Appearance.shared.accent)
                     Text(setup.current.title).font(.title2.weight(.semibold))
                     Spacer()
                     if setup.current.counts && setup.isDone(setup.current) {
-                        Label("Done", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+                        Label("Done", systemImage: "checkmark.circle.fill").foregroundStyle(Appearance.shared.success).font(.callout)
                     }
                 }
                 .padding(.bottom, 14)
@@ -227,7 +227,7 @@ struct SetupWizardView: View {
     }
     func statusColor(_ s: Setup.Step) -> Color {
         if !s.counts { return .secondary }
-        if setup.isDone(s) { return .green }
+        if setup.isDone(s) { return Appearance.shared.success }
         if setup.isSkipped(s) { return .orange }
         return .secondary
     }
@@ -276,7 +276,7 @@ struct SetupWizardView: View {
             case .references:
                 text("For a complete reference list Passage needs initials, journal, volume, pages and DOI. They come from Zotero, or from a BibTeX file exported from Zotero, Mendeley or EndNote. Any .bib file in your PDF folder is read as well.")
                 pathRow("BibTeX file", lib.bibFile) { lib.chooseBibFile() }
-                if lib.zoteroDir != nil { Label("Zotero provides the details already.", systemImage: "checkmark").font(.callout).foregroundStyle(.green) }
+                if lib.zoteroDir != nil { Label("Zotero provides the details already.", systemImage: "checkmark").font(.callout).foregroundStyle(Appearance.shared.success) }
             case .citations:
                 text("How copied citations look. You can change this at any time in Settings.")
                 Picker("Style", selection: $lib.format) {
@@ -292,7 +292,7 @@ struct SetupWizardView: View {
             case .quickSearch:
                 text("Press Control-Option-Space in any app, for example in Word while you write. A small panel opens: type what you remember, press Return to copy the passage with its citation, Command-Return for the citation only.")
                 HStack {
-                    Image(systemName: "command").font(.largeTitle).foregroundStyle(Color.accentColor)
+                    Image(systemName: "command").font(.largeTitle).foregroundStyle(Appearance.shared.accent)
                     Text("Control  Option  Space").font(.title3.monospaced())
                 }
                 .padding(.vertical, 6)
