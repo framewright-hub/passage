@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3
+
+- Dashboard, sample library: after Hide, the "Seven things to try" heading stays with a Show button that brings the steps back. Before, only reinstalling the sample library did.
+
 ## 0.5.2
 
 - Passage for iPad, alpha: the source is in [`Apps/iPad`](Apps/iPad/README.md) and builds with Xcode. There is no download yet: an iPad app can only be installed from the App Store, TestFlight or your own Xcode build. With a free Apple ID an Xcode build runs on your iPad for 7 days, then needs building again.
