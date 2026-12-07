@@ -118,6 +118,18 @@ The [installation guide](docs/INSTALL.md) covers the first steps, permissions, u
 | `passage://add-reading?key=smith2021&due=2026-12-20` | Puts the paper on the reading list (due date optional) |
 
   A link only opens, searches or changes the reading list; it cannot open other files, delete or send anything.
+- **Shortcuts, Siri and Spotlight**: Passage adds its own actions to the Shortcuts app. They use your library, your citation style and your reading list, and nothing leaves your Mac.
+
+| Action | What it does |
+|---|---|
+| Find in Passage | Opens Passage on a search for what you describe |
+| Quote from Passage | Returns the best passage for a description as a quote with its citation, a citation only or a narrative citation, without opening the window; can also copy it |
+| Cite Paper | Returns the citation of a paper you pick from your library |
+| Add to Reading List | Puts a paper on the reading list, with a due date if you give one |
+| Open Paper | Opens a paper, on a page if you name one |
+
+  Siri understands, for example, "Quote from Passage" and "Search Passage".
+- **Apple Intelligence**: with Apple Intelligence chosen in Settings, AI Helper (macOS 26 or later), the matrix rows come back as three fixed fields, and when the passages found first do not answer a question, the model searches your library again in its own words. Passages it finds that way are numbered after the first ones and listed with the answer.
 - **Literature notes**: choose your Obsidian vault (or any folder) in Settings, Library, then press Literature Note on a paper. The note is named after the citation key, for example `smith2021.md`, and you can move it anywhere in the vault. Passage writes its part between `<!-- passage:start` and `<!-- passage:end -->` and its own properties (title, authors, year, citekey, doi, journal, reading-status, due, passage, zotero); your own properties, tags and text are kept. It never writes over a note it did not make. If the vault is also your notes folder, only your own text is searched, so highlights are not found twice.
 - **Drafts**: citations use the Pandoc form, so the same file works with Pandoc, Quarto or Zettlr: `[@key, p. 5]`, `[@a; @b]`, `@key [p. 5]`. Drafts are Markdown files in a folder you can open with any editor.
 
@@ -137,7 +149,7 @@ Run it as `/Applications/Passage.app/Contents/MacOS/Passage`.
 
 ## Build from source
 
-Command Line Tools are enough, Xcode is not required.
+Command Line Tools are enough to build and run Passage. With Xcode installed, `build-app.sh` also adds the Shortcuts and Siri actions (their metadata is made by a tool that only comes with Xcode); without it the app is the same, without those actions.
 
 ```bash
 git clone https://github.com/framewright-hub/passage.git

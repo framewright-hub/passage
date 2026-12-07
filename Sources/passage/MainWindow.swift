@@ -2,12 +2,6 @@ import SwiftUI
 import PDFKit
 import Combine
 
-/// Local view state without the @State macro (the command line tools have no SwiftUI macro plugin).
-final class Box<T>: ObservableObject {
-    @Published var value: T
-    init(_ v: T) { value = v }
-}
-
 enum SidebarSection: Hashable { case dashboard, search, all, papers, notes, highlights, copied, drafts, ask, reading, matrix, settings }
 
 /// State of the main window that is not shared with the quick panel.
@@ -434,16 +428,16 @@ struct DocList: View {
     @ObservedObject var model: MainModel
     let docs: [DocRow]
     let title: String
-    @StateObject private var filter = Box("")
+    @State private var filter = ""
 
     var shown: [DocRow] {
-        let f = filter.value.lowercased()
+        let f = filter.lowercased()
         return f.isEmpty ? docs : docs.filter { ($0.title + " " + $0.byline).lowercased().contains(f) }
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Filter by title or author", text: $filter.value)
+            TextField("Filter by title or author", text: $filter)
                 .textFieldStyle(.roundedBorder).padding(10)
             if docs.isEmpty {
                 ContentUnavailableView {
@@ -839,13 +833,13 @@ struct NoteText: View {
     @ObservedObject var lib: Library
     let path: String
     let focus: String?
-    @StateObject private var paragraphs = Box([Hit]())
+    @State private var paragraphs = [Hit]()
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    ForEach(paragraphs.value) { p in
+                    ForEach(paragraphs) { p in
                         Text(p.text).font(Appearance.shared.reading(15)).lineSpacing(Appearance.shared.leading)
                             .foregroundStyle(Appearance.shared.readingText).textSelection(.enabled)
                             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
@@ -865,7 +859,7 @@ struct NoteText: View {
     func load(_ proxy: ScrollViewProxy) {
         guard let d = lib.docs.first(where: { $0.path == path }) else { return }
         lib.passages(of: d) { ps in
-            paragraphs.value = ps
+            paragraphs = ps
             if let f = ps.first(where: { $0.text == focus }) {
                 DispatchQueue.main.async { withAnimation { proxy.scrollTo(f.id, anchor: .center) } }
             }

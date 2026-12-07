@@ -80,6 +80,12 @@ final class Study: ObservableObject {
     If a value is not in the passages, write "Not reported in the indexed text".
     """
 
+    /// The JSON object in a text answer, as sample, method and findings; empty when there is none.
+    static func parseRow(_ raw: String) -> [String: String] {
+        let json = raw.firstIndex(of: "{").flatMap { a in raw.lastIndex(of: "}").map { String(raw[a...$0]) } } ?? ""
+        return (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: String] ?? [:]
+    }
+
     /// Picks the passages most likely to describe sample, method and results, sends them, stores the answer.
     func fill(_ doc: DocRow) {
         let key = doc.citekey
@@ -100,9 +106,10 @@ final class Study: ObservableObject {
             let block = chosen.enumerated().map { "[\($0 + 1)] (page \($1.pageLabel ?? "?")) \($1.text)" }.joined(separator: "\n\n")
             Task {
                 do {
-                    let raw = try await client.complete(system: Self.system, prompt: "Paper: \(doc.title)\n\nPassages:\n\n\(block)")
-                    let json = raw.firstIndex(of: "{").flatMap { a in raw.lastIndex(of: "}").map { String(raw[a...$0]) } } ?? ""
-                    let o = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: String] ?? [:]
+                    let prompt = "Paper: \(doc.title)\n\nPassages:\n\n\(block)"
+                    let o: [String: String]
+                    if let typed = try await client.appleMatrixRow(system: Self.system, prompt: prompt) { o = typed }
+                    else { o = Self.parseRow(try await client.complete(system: Self.system, prompt: prompt)) }
                     await MainActor.run {
                         var e = self.entry(key)
                         if o.isEmpty { self.status = "The answer could not be read. Try again." }

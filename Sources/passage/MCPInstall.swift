@@ -114,11 +114,11 @@ enum MCPInstall {
 }
 
 struct MCPSettingsSection: View {
-    @StateObject private var message = Box("")
-    @StateObject private var tick = Box(0)
+    @State private var message = ""
+    @State private var tick = 0
 
     var body: some View {
-        let _ = tick.value
+        let _ = tick
         SwiftUI.Section("Use Passage inside Claude or ChatGPT") {
             Text("Claude Desktop and the ChatGPT app can call Passage as a tool (MCP). You ask in Claude or ChatGPT with your own plan; it searches your library here and quotes only what Passage returns, with page and APA citation. Only the passages a tool returns are sent to that app.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -142,7 +142,7 @@ struct MCPSettingsSection: View {
                     Text(MCPInstall.codexTOML).font(.caption.monospaced()).textSelection(.enabled)
                 }
             }
-            if !message.value.isEmpty { Text(message.value).font(.caption).foregroundStyle(.secondary) }
+            if !message.isEmpty { Text(message).font(.caption).foregroundStyle(.secondary) }
         }
     }
 
@@ -162,7 +162,7 @@ struct MCPSettingsSection: View {
     }
 
     func run(_ f: () throws -> Void, _ ok: String) {
-        do { try f(); message.value = ok } catch { message.value = error.localizedDescription }
-        tick.value += 1
+        do { try f(); message = ok } catch { message = error.localizedDescription }
+        tick += 1
     }
 }

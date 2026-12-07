@@ -350,6 +350,40 @@ do {
         check("answer in a code fence", Organizer.parse("Here:\n```json\n{\"assignments\":[{\"id\":1,\"folder\":\"Memory\"},{\"id\":\"2\",\"folder\":\"Methods\"}]}\n```") == [1: "Memory", 2: "Methods"])
         check("answer that is not JSON", Organizer.parse("I cannot do that") == nil && Organizer.parse("{\"assignments\":[]}") == nil)
         check("folder name: slashes, colons, dashes", Organizer.folderName("Eye/witness: Memory \u{2014} 2020") == "Eye witness Memory - 2020")
+        // the matrix row from a text answer (all providers but Apple Intelligence, which answers typed)
+        check("matrix row from text", Study.parseRow("Sure: {\"sample\": \"40 adults [1]\", \"method\": \"lab [2]\", \"findings\": \"less recall [3]\"} done")
+              == ["sample": "40 adults [1]", "method": "lab [2]", "findings": "less recall [3]"])
+        check("matrix row without JSON", Study.parseRow("no").isEmpty)
+        // passages found by Apple Intelligence's search tool: numbered after the first ones, no repeats, capped
+        do {
+            func src(_ t: String) -> AskSource { AskSource(n: 0, title: "T", citation: "(A, 2020)", text: t, path: "", pageIndex: nil) }
+            let first = (1...5).map { AskSource(n: $0, title: "T", citation: "", text: "first \($0)", path: "", pageIndex: nil) }
+            let pool = ["first 2", "new a", "new b", "new c", "new d", "new e", "new f"].map(src)
+            let more = AskMore(first: first) { _, _ in pool }
+            let sem = DispatchSemaphore(value: 0)
+            var outs: [String] = []
+            Task { for q in ["a", "b", "c", "d"] { outs.append(await more.next(q)) }; sem.signal() }
+            sem.wait()
+            check("tool passages numbered 6 to 9", more.found.map(\.n) == [6, 7, 8, 9])
+            check("tool skips passages already sent", !more.found.contains { $0.text == "first 2" } && outs[0].hasPrefix("[6] T, (A, 2020)\nnew a"))
+            check("tool stops after the limit", more.found.count == AskMore.limit && outs[2].hasPrefix("No more") && outs[3].hasPrefix("No more"))
+            more.reset()
+            check("reset drops the tool passages", more.found.isEmpty)
+            // without the on-device model both Apple paths explain why instead of failing silently
+            if !AIClient.appleStatus().ok {
+                let c = AIClient(provider: .apple, model: "")
+                var answerMsg = "", rowMsg = ""
+                let s2 = DispatchSemaphore(value: 0)
+                Task {
+                    do { _ = try await c.appleAnswer(system: "s", prompt: "p", more: more) } catch { answerMsg = error.localizedDescription }
+                    do { _ = try await c.appleMatrixRow(system: "s", prompt: "p") } catch { rowMsg = error.localizedDescription }
+                    s2.signal()
+                }
+                s2.wait()
+                check("Apple Intelligence not ready: answer explains (\(answerMsg))", !answerMsg.isEmpty && answerMsg == AIClient.appleStatus().message)
+                check("Apple Intelligence not ready: matrix explains", rowMsg == AIClient.appleStatus().message)
+            }
+        }
         check("folder name: dots and empty", Organizer.folderName("..") == "Other" && Organizer.folderName("  ") == "Other" && Organizer.folderName("../x") == "x")
         check("folder name: length", Organizer.folderName(String(repeating: "a", count: 200)).count <= 60)
         // moving, never overwriting, and back
@@ -454,9 +488,21 @@ do {
             "[\(i + 1)] \(h.title), \(Citation.format("apa", citekey: h.citekey, authors: h.authors, year: h.year, page: h.pageLabel, title: h.title))\n\(h.text)"
         }.joined(separator: "\n\n")
         let client = AIClient(provider: p, model: option("--ai-model") ?? p.suggestedModel)
+        let first = hits.enumerated().map { i, h in AskSource(n: i + 1, title: h.title, citation: "", text: h.text, path: h.path, pageIndex: h.pageIndex) }
+        let more = AskMore(first: first) { q, limit in
+            ((try? searcher.search(q, mode: "hybrid", limit: limit)) ?? []).map { h in
+                AskSource(n: 0, title: h.title, citation: Citation.format("apa", citekey: h.citekey, authors: h.authors, year: h.year, page: h.pageLabel, title: h.title),
+                          text: h.text, path: h.path, pageIndex: h.pageIndex)
+            }
+        }
         let sem = DispatchSemaphore(value: 0)
         Task {
-            do { print(try await client.complete(system: Assistant.system, prompt: "Passages:\n\n\(block)\n\nQuestion: \(args[0])")) }
+            let prompt = "Passages:\n\n\(block)\n\nQuestion: \(args[0])"
+            do {
+                print(p == .apple ? try await client.appleAnswer(system: Assistant.system, prompt: prompt, more: more)
+                                  : try await client.complete(system: Assistant.system, prompt: prompt))
+                for s in more.found { print("\n[\(s.n)] found by the search tool: \(s.title), \(s.citation)") }
+            }
             catch { print("error: \(error.localizedDescription)") }
             sem.signal()
         }

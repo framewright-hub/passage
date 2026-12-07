@@ -159,10 +159,10 @@ struct SetupWizardView: View {
     @ObservedObject var lib: Library
     @ObservedObject var ai = Assistant.shared
     @ObservedObject var updater = Updater.shared
-    @StateObject private var tick = Box(0)
+    @State private var tick = 0
 
     var body: some View {
-        let _ = tick.value
+        let _ = tick
         HStack(spacing: 0) {
             // step list
             VStack(alignment: .leading, spacing: 2) {
@@ -232,7 +232,7 @@ struct SetupWizardView: View {
         return .secondary
     }
 
-    func refresh() { tick.value += 1 }
+    func refresh() { tick += 1 }
 
     func text(_ s: String) -> some View { Text(s).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
 

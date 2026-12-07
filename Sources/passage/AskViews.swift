@@ -173,8 +173,8 @@ struct AddToDraftButton: View {
 
 struct AISettingsSection: View {
     @ObservedObject var ai: Assistant
-    @StateObject private var key = Box("")
-    @StateObject private var customModel = Box(false)
+    @State private var key = ""
+    @State private var customModel = false
 
     var method: AIMethod? { ai.provider.method }
 
@@ -239,7 +239,7 @@ struct AISettingsSection: View {
                 }
                 .font(.callout)
             }
-            if !key.value.isEmpty {
+            if !key.isEmpty {
                 Label("The key you typed is not saved yet. Press Save next to it.", systemImage: "exclamationmark.circle")
                     .font(.caption).foregroundStyle(.orange)
             } else {
@@ -309,9 +309,9 @@ struct AISettingsSection: View {
         }
         if p.needsKey {
             HStack {
-                SecureField(ai.hasKey(p) ? "Key saved in Keychain" : "Paste your \(p.label) API key", text: $key.value)
+                SecureField(ai.hasKey(p) ? "Key saved in Keychain" : "Paste your \(p.label) API key", text: $key)
                     .onSubmit { save(p) }
-                Button("Save") { save(p) }.disabled(key.value.isEmpty)
+                Button("Save") { save(p) }.disabled(key.isEmpty)
                 if ai.hasKey(p) { Button("Remove", role: .destructive) { ai.setKey(p, ""); ai.detect() } }
             }
         }
@@ -352,8 +352,8 @@ struct AISettingsSection: View {
     }
 
     func save(_ p: AIProvider) {
-        guard !key.value.isEmpty else { return }
-        ai.setKey(p, key.value); key.value = ""; ai.detect()
+        guard !key.isEmpty else { return }
+        ai.setKey(p, key); key = ""; ai.detect()
     }
 
     /// A list to choose from wherever the provider can tell which models exist, so no name has to be typed.
