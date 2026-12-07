@@ -33,6 +33,35 @@ struct RootView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .overlay(alignment: .bottom) { Toast() }
+        // Under 1000 pt (portrait, Stage Manager) the sidebar folds away behind its button, so results and the page
+        // keep their width (DESIGN.md, Layout); choosing a section in the opened sidebar folds it again.
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear { width.value = geo.size.width; fit() }
+                .onChange(of: geo.size.width) { _, w in width.value = w; fit() }
+        })
+        .onChange(of: model.section) { _, _ in fit() }
+        // One text scale for the whole app: fixed sizes (look.ui, Theme.serif) follow the system text size through
+        // look.system, text styles follow it on their own, and both stop at Accessibility 2 so three columns still read.
+        .onAppear { follow(typeSize) }
+        .onChange(of: typeSize) { _, s in follow(s) }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private func follow(_ s: DynamicTypeSize) {
+        let f = Theme.typeFactor(s)
+        Theme.type = f
+        if look.system != Double(f) { look.system = Double(f) }
+    }
+
+    @StateObject private var width = Box(CGFloat(0))
+    private var narrow: Bool { width.value > 0 && width.value < 1000 }
+
+    private func fit() {
+        let target: NavigationSplitViewVisibility = !narrow ? .all : model.section == .dashboard ? .detailOnly : .doubleColumn
+        // set on the next turn of the run loop: a split view that is just being built keeps its first value
+        DispatchQueue.main.async { if columns.value != target { columns.value = target } }
     }
     @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
@@ -109,8 +138,10 @@ struct Sidebar: View {
         let on = model.section == s
         return Button { model.open(s) } label: {
             HStack(spacing: 10) {
-                Image(systemName: s.symbol).frame(width: 24).foregroundStyle(on ? look.accentText(scheme) : look.muted(scheme))
-                Text(s.label).font(look.ui(16, on ? .semibold : .regular))
+                // the symbol takes the row's own scale, not the system body size, so it never grows over the label
+                Image(systemName: s.symbol).font(look.ui(16)).frame(width: 24 * min(look.scale, 1.6))
+                    .foregroundStyle(on ? look.accentText(scheme) : look.muted(scheme))
+                Text(s.label).font(look.ui(16, on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
                     .foregroundStyle(on ? look.accentText(scheme) : look.text(scheme))
                 Spacer()
                 if count > 0 {
@@ -137,18 +168,21 @@ struct IndexStatus: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let p = library.indexing {
-                Text(p.total > 0 ? "Reading \(p.done) of \(p.total)" : "Reading your papers").font(.footnote.weight(.semibold))
+                Text(p.total > 0 ? "Reading \(p.done) of \(p.total)" : "Reading your papers").font(look.ui(13, .semibold))
                 if p.total > 0 { ProgressView(value: Double(p.done), total: Double(p.total)) }
             } else {
-                Text("\(library.counts.docs) documents · \(library.counts.chunks) passages").font(.footnote.weight(.semibold))
-                Text(library.problem ?? library.status).font(.footnote)
+                Text("\(library.counts.docs) documents · \(library.counts.chunks) passages").font(look.ui(13, .semibold))
+                    .lineLimit(2).minimumScaleFactor(0.8)
+                Text(library.problem ?? library.status).font(look.ui(13)).lineLimit(3)
                     .foregroundStyle(library.problem == nil ? look.muted(scheme) : look.danger(scheme))
             }
         }
         .foregroundStyle(look.text(scheme))
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(look.card2(scheme)))   // opaque, so the list does not show through when the keyboard is up
+        // opaque, so neither the list (with the keyboard up) nor a premium style's shelf drawing shows through the text
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(look.card2(scheme)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(look.sidebar(scheme)))
         .accessibilityElement(children: .combine)
     }
 }

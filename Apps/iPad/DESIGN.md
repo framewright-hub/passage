@@ -14,8 +14,8 @@ citation. No account, nothing uploaded.
 
 | Window | Columns | Why |
 |---|---|---|
-| Regular width, 1000 pt or more (full screen landscape, most portrait) | Sidebar 252, results 372, detail fills | The Mac layout, which the student already knows |
-| Regular width under 1000 pt (portrait 11 in, Stage Manager) | Sidebar collapses to a button; results 340, detail fills | Results and page matter more than navigation |
+| Regular width, 1000 pt or more (full screen landscape, 13 in portrait) | Sidebar 252, results 372, detail fills | The Mac layout, which the student already knows |
+| Regular width under 1000 pt (portrait 11 in and smaller, Stage Manager) | Sidebar folds behind its button; results and detail. Today takes the whole width. Choosing a section in the opened sidebar folds it again (`RootView.fit`) | Results and page matter more than navigation |
 | Compact width (Slide Over, Split View at 1/3 or 1/2) | One column: search field, results; a result pushes the passage view | This is the replacement for the Mac's quick search panel and must work at 320 to 400 pt |
 
 The detail column is a vertical stack: header (title, page), selected passage card, PDF page filling the rest.
@@ -34,7 +34,7 @@ From `spec/tokens.json`. Names below are the Swift names in `Theme.swift`.
 | `Theme.highlight` | #F7E08A | Passage marked on the PDF page |
 | `Theme.secondaryText` | #5F5A4C light, secondary label dark | Counts, captions, byline (passes 4.5:1 on both sidebar and white) |
 | `Theme.quoteFont` | Source Serif 4 Regular if bundled, else New York (`.serif` design) | Quote in the passage card, 19 pt, line spacing 1.5 |
-| Interface | SF Pro (system) | Everything else; Dynamic Type sizes, never fixed points |
+| Interface | SF Pro (system) | Everything else. Sizes are written as points (`look.ui`, `Theme.serif`) but all follow one scale: the app's own text size times the system Dynamic Type factor (see Accessibility) |
 | Spacing | 4, 8, 12, 16, 20 pt | Column padding 16 (results) and 20 (detail); card padding 18 × 20 |
 | Radius | 10 buttons and rows, 12 search field, 14 cards | |
 | Touch target | 44 × 44 pt minimum | Every button, chip and row |
@@ -112,7 +112,7 @@ keep their own colours through `MobileAppearance`.
 - Focus order: sidebar, search field, chips, results, passage card, action buttons, PDF page.
 - VoiceOver reads a result as "Ortega et al., 2023, page 1. The relation weakened sharply…"; the citation chip is part of that label, not a separate stop.
 - Icon-only buttons have labels (Share passage, Settings). The highlight on the PDF page is not the only signal: the card names the page.
-- Text follows Dynamic Type up to Accessibility sizes; at the largest sizes results show 6 lines and the sidebar becomes a menu.
+- Text follows Dynamic Type up to Accessibility 2 (about 1.9 times the default) and stops there, so three columns still read; the app's own text size in Settings multiplies it. RootView turns the system size into `look.system` and `Theme.type`. Today drops to two cards across, then one, as the text grows (it counts its width in text units), the reading ring grows with its label, and the sidebar scrolls to the rows below. Checked in the simulator at XXXL and Accessibility 2 (7.12.2026); not checked with VoiceOver.
 
 ## Motion
 

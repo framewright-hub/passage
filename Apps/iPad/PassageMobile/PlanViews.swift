@@ -277,14 +277,16 @@ struct DashboardColumn: View {
     }
 
     @ViewBuilder private var columns: some View {
-        if width.value >= 900 {
+        // the width in text units: with large text (Dynamic Type or the app's own size) the cards drop to fewer columns
+        let room = width.value / max(1, look.scale)
+        if room >= 900 {
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 16) { continueCard; dueCard }
                 VStack(spacing: 16) { readingCard; matrixCard }
                 VStack(spacing: 16) { libraryCard; copiedCard }
             }
             .fixedSize(horizontal: false, vertical: true)
-        } else if width.value >= 560 {
+        } else if room >= 560 {
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 16) { continueCard; dueCard; matrixCard }
                 VStack(spacing: 16) { readingCard; libraryCard; copiedCard }
@@ -307,10 +309,15 @@ struct DashboardColumn: View {
             Text("Continue").font(look.ui(13, .semibold)).foregroundStyle(Desk.onDark2)
             if let (d, text) = pick {
                 let words = DraftText.wordCount(text), goal = DraftText.target(text)
+                // asks for its height, or the card (fixed to its ideal height in a row) cut the title to one line in portrait
                 Text(d.title).font(Theme.serif(24)).foregroundStyle(Desk.onDark).lineLimit(2)
-                HStack(spacing: 14) {
-                    Text(goal.map { "\(words.formatted()) of \($0.formatted()) words" } ?? "\(words.formatted()) words")
-                    if let days = DraftText.daysLeft(DraftText.deadline(text)) { Text(DraftText.dueText(days)) }
+                    .fixedSize(horizontal: false, vertical: true)
+                let count = Text(goal.map { "\(words.formatted()) of \($0.formatted()) words" } ?? "\(words.formatted()) words")
+                let left = DraftText.daysLeft(DraftText.deadline(text)).map { Text(DraftText.dueText($0)) }
+                // side by side while they fit on one line, one under the other with large text
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { count.fixedSize(); left?.fixedSize() }
+                    VStack(alignment: .leading, spacing: 2) { count; left }
                 }
                 .font(look.ui(14)).monospacedDigit().foregroundStyle(Desk.onDark2)
                 if let goal, goal > 0 {
@@ -382,12 +389,14 @@ struct DashboardColumn: View {
             header("Reading", "Plan") { model.open(.reading) }
             HStack(spacing: 18) {
                 ReadingRing(values: all, colors: (0..<4).map(ringColor))
-                    .frame(width: 104, height: 104)
+                    .frame(width: 104 * ring, height: 104 * ring)
                     .overlay {
                         VStack(spacing: 0) {
                             Text("\(parts[0])").font(Theme.serif(26)).monospacedDigit()
                             Text("of \(papers.count) read").font(look.ui(12)).foregroundStyle(look.muted(scheme))
+                                .lineLimit(1).minimumScaleFactor(0.6)
                         }
+                        .padding(.horizontal, 16 * ring)
                         .foregroundStyle(look.text(scheme))
                     }
                     .accessibilityElement(children: .ignore)
@@ -407,6 +416,9 @@ struct DashboardColumn: View {
         }
         .deskCard(look.card(scheme))
     }
+
+    /// The ring grows with the text, so its label stays inside it.
+    private var ring: CGFloat { CGFloat(min(max(look.scale, 1), 1.8)) }
 
     private func ringColor(_ i: Int) -> Color {
         look.style == nil ? Desk.ring[i].of(scheme) : look.accent.opacity([1, 0.65, 0.35, 0.12][i])
@@ -487,7 +499,7 @@ struct DashboardColumn: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(value.formatted()).font(Theme.serif(24)).monospacedDigit().foregroundStyle(look.text(scheme))
-                Text(title).font(look.ui(13)).foregroundStyle(look.muted(scheme))
+                Text(title).font(look.ui(13)).foregroundStyle(look.muted(scheme)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)

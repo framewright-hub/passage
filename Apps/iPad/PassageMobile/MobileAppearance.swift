@@ -96,7 +96,9 @@ final class MobileAppearance: ObservableObject {
 
     // MARK: type
 
-    var scale: Double { textSize / 15 }
+    /// The system text size (Dynamic Type) as a factor, set by RootView; the app's own text size multiplies it.
+    @Published var system: Double = 1
+    var scale: Double { textSize / 15 * system }
     func ui(_ size: Double, _ weight: Font.Weight = .regular) -> Font { .system(size: size * scale, weight: weight) }
     func reading(_ size: Double) -> Font {
         let s = size * scale

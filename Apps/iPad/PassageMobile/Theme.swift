@@ -16,7 +16,29 @@ enum Theme {
     /// The quote face. The alpha uses the system serif (New York); Source Serif 4 comes when the font is bundled.
     static let quote = Font.system(.title3, design: .serif)
     /// Titles and figures in the Study Desk look: the system serif (New York), as the brand's Source Serif 4 is not bundled.
-    static func serif(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font { .system(size: size, weight: weight, design: .serif) }
+    /// Follows the system text size (Dynamic Type) through `type`, which RootView keeps current.
+    static func serif(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font { .system(size: size * type, weight: weight, design: .serif) }
+
+    /// The system text size as a factor of the default (Large = 1), capped at Accessibility 2 like the rest of the app.
+    /// Set by RootView before it publishes `MobileAppearance.system`, so every view drawn after that change reads the new value.
+    nonisolated(unsafe) static var type: CGFloat = 1
+
+    static func typeFactor(_ size: DynamicTypeSize) -> CGFloat {
+        // body sizes of each step divided by the default 17 pt
+        let body: CGFloat
+        switch size {
+        case .xSmall: body = 14
+        case .small: body = 15
+        case .medium: body = 16
+        case .large: body = 17
+        case .xLarge: body = 19
+        case .xxLarge: body = 21
+        case .xxxLarge: body = 23
+        case .accessibility1: body = 28
+        default: body = 33   // Accessibility 2 and above, the cap set in RootView
+        }
+        return body / 17
+    }
 }
 
 /// A colour with a light and a dark value, picked by the view's colour scheme.

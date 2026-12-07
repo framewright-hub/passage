@@ -256,7 +256,7 @@ struct AppearancePage: View {
             }
             .padding(.vertical, look.rowPadding + 6).padding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(look.style.map { Color(hex: $0.content) } ?? Color.secondary.opacity(0.06))
+            .background(look.content(scheme))
             Text("\u{201C}Initial confidence was informative when the lineup was administered double-blind and before any feedback.\u{201D}")
                 .font(look.reading(17)).lineSpacing(look.leading).foregroundStyle(look.readingText(scheme))
                 .padding(14).frame(maxWidth: .infinity, alignment: .leading)
@@ -283,9 +283,10 @@ struct AppearancePage: View {
                             }
                         }
                         .padding(7).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .background(s.map { Color(hex: $0.content) } ?? Color(hex: dark ? 0x1C1C1E : 0xFFFFFF))
+                        // the default is the Study Desk look: its canvas and its indigo, not plain system grey
+                        .background(s.map { Color(hex: $0.content) } ?? Desk.canvas.of(scheme))
                     }
-                    Circle().fill(s.map { Color(hex: $0.accent) } ?? Theme.indigo).frame(width: 9, height: 9).padding(6)
+                    Circle().fill(s.map { Color(hex: $0.accent) } ?? Desk.accentText.of(scheme)).frame(width: 9, height: 9).padding(6)
                 }
                 .frame(height: 52)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
