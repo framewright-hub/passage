@@ -53,6 +53,21 @@ struct LibrarySmoke {
         print("note: \(MobileLibrary.message(first)) / \(MobileLibrary.message(second))")
         let noteOK = note.contains("citekey: \"ortega2023confidence\"") && note.contains("91 percent") && note.contains("passage://open")
             && { if case .unchanged = second { return true } else { return false } }()
+        // Reading plan: the sample's plan, a due date, the overdue count, the matrix as CSV, status in the note.
+        lib.study.seedSample(from: sample.appendingPathComponent("study.json"))
+        let seeded = lib.study.entry("ortega2023lineup")
+        let late = lib.study.overdueCount
+        lib.study.setDue("chen2019instructions", Calendar.current.date(byAdding: .day, value: -3, to: Date()), title: "Chen")
+        lib.study.setField("chen2019instructions", \.findings, "Jurors misread the standard instruction.")
+        let reread = MobileStudy(supportDir: support).entry("chen2019instructions")
+        let csv = StudyBook.csv(lib.docs.filter { !$0.isNote }.map { (MobileLibrary.citation($0), $0.title, $0.year ?? "", lib.study.entry($0.citekey)) })
+        _ = await lib.writeLiteratureNote(ortega)
+        let note2 = (try? String(contentsOf: vault.appendingPathComponent("ortega2023confidence.md"), encoding: .utf8)) ?? ""
+        let plan = seeded.status == "reading" && seeded.due.map { StudyBook.daysLeft($0) } == 2 && late == 1
+            && lib.study.overdueCount == 2 && reread.findings.hasPrefix("Jurors") && StudyBook.dueText(reread.due!) == "3 days late"
+            && csv.contains("Jurors misread") && note2.contains("reading-status: \"done\"")
+        print("plan: seeded \(seeded.status) due in \(seeded.due.map { StudyBook.daysLeft($0) } ?? -99) days, overdue \(late) then \(lib.study.overdueCount), \(StudyBook.dueText(reread.due!)), csv rows \(csv.split(separator: "\n").count), note status \(note2.contains("reading-status")) -> \(plan)")
+
         let quick = MobileLibrary.quickSearch("are confident witnesses usually right", supportDir: support)
         print("quick search: \(quick?.citekey ?? "nothing") p \(quick?.pageLabel ?? "-")")
         let integrations = entry.contains("Ortega") && entry.contains("2023") && noteOK && quick?.citekey == "ortega2023confidence"
@@ -72,6 +87,6 @@ struct LibrarySmoke {
             && again.counts.docs == docsBefore && (hit?.path.hasPrefix(MobileLibrary.canonicalPath(movedTo)) ?? false)
             && FileManager.default.fileExists(atPath: hit?.path ?? "")
         print("moved folder: \(again.lastMoved) documents followed, \(st?.new ?? -1) read again, \(st?.skipped ?? -1) unchanged, \(st?.removed ?? -1) removed, result opens: \(followed)")
-        exit(same == queries.count && recorded && integrations && followed ? 0 : 1)
+        exit(same == queries.count && recorded && integrations && plan && followed ? 0 : 1)
     }
 }

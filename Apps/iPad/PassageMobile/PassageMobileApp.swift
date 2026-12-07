@@ -14,6 +14,7 @@ struct PassageMobileApp: App {
             .environmentObject(library)
             .environmentObject(model)
             .environmentObject(look)
+            .environmentObject(library.study)
             .tint(look.accent)
             .preferredColorScheme(look.colorScheme)
             .onAppear { if library.hasLibrary { library.update() } }
@@ -26,11 +27,14 @@ struct PassageMobileApp: App {
 }
 
 enum AppSection: String, Hashable, CaseIterable, Identifiable {
-    case search, all, papers, notes, highlights, copied, settings
+    case dashboard, search, all, papers, notes, reading, matrix, highlights, copied, settings
     var id: String { rawValue }
     var label: String {
         switch self {
+        case .dashboard: return "Dashboard"
         case .search: return "Search"
+        case .reading: return "Reading List"
+        case .matrix: return "Literature Matrix"
         case .all: return "All Documents"
         case .papers: return "Papers"
         case .notes: return "Notes"
@@ -41,7 +45,10 @@ enum AppSection: String, Hashable, CaseIterable, Identifiable {
     }
     var symbol: String {
         switch self {
+        case .dashboard: return "square.grid.2x2"
         case .search: return "magnifyingglass"
+        case .reading: return "calendar"
+        case .matrix: return "tablecells"
         case .all: return "books.vertical"
         case .papers: return "doc.text"
         case .notes: return "note.text"
@@ -55,7 +62,7 @@ enum AppSection: String, Hashable, CaseIterable, Identifiable {
 /// What the main window shows: section, query, results and the chosen passage.
 @MainActor
 final class SearchModel: ObservableObject {
-    @Published var section: AppSection = .search
+    @Published var section: AppSection = .dashboard
     @Published var query = ""
     @Published var filter = "all"
     @Published private(set) var results: [Hit] = []
@@ -106,8 +113,13 @@ final class SearchModel: ObservableObject {
         case .open(let key, let page):
             pendingOpen = (key, page)
             openPendingLink(library: library)
-        case .addReading:
-            show("The reading list comes to Passage for iPad later.")
+        case .addReading(let key, let due):
+            guard let d = library.docs.first(where: { $0.citekey == key && !$0.isNote }) else {
+                show("This paper is not in your library."); return
+            }
+            library.study.addReading(key, due: due, title: d.title)
+            section = .reading; selectedDoc = d.id; compactColumn = .detail
+            show("Added to the reading list")
         case nil:
             show("Passage does not understand this link.")
         }

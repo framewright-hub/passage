@@ -14,6 +14,9 @@ struct ResultsColumn: View {
             switch model.section {
             case .search, .highlights: searchList
             case .all, .papers, .notes: DocumentList(filter: model.section)
+            case .dashboard: DashboardColumn()
+            case .reading: ReadingList()
+            case .matrix: MatrixList()
             case .copied: CopiedList()
             case .settings: SettingsCategories()
             }
@@ -144,7 +147,11 @@ struct DetailColumn: View {
         Group {
             if model.section == .settings {
                 SettingsPage(page: model.settingsPage)
-            } else if [.all, .papers, .notes].contains(model.section) {
+            } else if model.section == .matrix, let d = library.docs.first(where: { $0.id == model.selectedDoc }) {
+                MatrixDetail(doc: d)
+            } else if model.section == .matrix {
+                placeholder("Choose a paper to fill in its row of the matrix.")
+            } else if [.all, .papers, .notes, .reading, .dashboard].contains(model.section) {
                 if let d = library.docs.first(where: { $0.id == model.selectedDoc }) {
                     DocumentDetail(doc: d)
                 } else {
@@ -266,6 +273,7 @@ struct DocumentDetail: View {
                         HStack(spacing: 8) { actions }
                         VStack(alignment: .leading, spacing: 8) { actions }
                     }
+                    StudyCard(doc: doc)
                 }
             }
             if doc.isNote {

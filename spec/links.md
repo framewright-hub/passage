@@ -16,5 +16,4 @@ Rules every app keeps:
   instead of being ignored.
 - An unknown action does nothing.
 
-The iPad app opens `open` and `search` links as the Mac does; `add-reading` answers that the reading list is not on the
-iPad yet. On iPadOS the scheme is declared in the app's Info.plist; on Android with an intent filter for the `passage` scheme.
+The iPad app opens all three links as the Mac does: `add-reading` puts the paper on its reading list and opens it there. On iPadOS the scheme is declared in the app's Info.plist; on Android with an intent filter for the `passage` scheme.

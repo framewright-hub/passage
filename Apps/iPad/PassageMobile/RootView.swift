@@ -25,17 +25,23 @@ struct RootView: View {
 
 struct Sidebar: View {
     @EnvironmentObject var library: MobileLibrary
+    @EnvironmentObject var study: MobileStudy
     @EnvironmentObject var model: SearchModel
     @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         List {
+            row(.dashboard, count: 0)
             row(.search, count: 0)
             SwiftUI.Section("Library") {
                 row(.all, count: library.docs.count)
                 row(.papers, count: library.docs.filter { !$0.isNote }.count)
                 row(.notes, count: library.docs.filter(\.isNote).count)
+            }
+            SwiftUI.Section("Plan") {
+                row(.reading, count: study.overdueCount)
+                row(.matrix, count: 0)
             }
             SwiftUI.Section("Your Work") {
                 row(.highlights, count: library.docs.reduce(0) { $0 + $1.annotations })

@@ -2,17 +2,6 @@ import SwiftUI
 import AppKit
 import UserNotifications
 
-/// What the student records about one paper: reading status and due date, and its row in the literature matrix.
-struct StudyEntry: Codable, Hashable {
-    var status: String = "none"          // none, toRead, reading, done
-    var due: Date?
-    var sample = ""
-    var method = ""
-    var findings = ""
-    var notes = ""
-    var aiFilled = false                 // true until the student edits the row
-}
-
 final class Study: ObservableObject {
     static let shared = Study()
     @Published var entries: [String: StudyEntry] = [:] { didSet { save() } }

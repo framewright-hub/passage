@@ -28,6 +28,6 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 swiftc -O -parse-as-library -sdk "$MAC_SDK" -target arm64-apple-macos14 -lsqlite3 -o "$WORK/LibrarySmoke" \
   Sources/PassageCore/*.swift Apps/iPad/PassageMobile/MobileLibrary.swift Apps/iPad/PassageMobile/MobilePlatform.swift \
-  Apps/iPad/PassageMobile/MobileIntegrations.swift Apps/iPad/Tests/LibrarySmoke.swift
+  Apps/iPad/PassageMobile/MobileIntegrations.swift Apps/iPad/PassageMobile/MobileStudy.swift Apps/iPad/Tests/LibrarySmoke.swift
 .build/release/passage make-sample sample/source "$WORK" >/dev/null
 PASSAGE_MODEL="$PWD/models/bge-small-en-v1.5" "$WORK/LibrarySmoke" "$WORK/Passage Sample Library" "$WORK/support"

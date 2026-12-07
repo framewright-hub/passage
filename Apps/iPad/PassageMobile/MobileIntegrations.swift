@@ -29,7 +29,7 @@ extension MobileLibrary {
         guard let root = vault else { return .noVault }
         let refs = references()
         let annotations = await withStore { try $0.annotations() } ?? []
-        let input = Self.noteInput(doc, refs: refs, annotations: annotations)
+        let input = Self.noteInput(doc, refs: refs, annotations: annotations, entry: study.entry(doc.citekey))
         return await Task.detached { Self.save(input, root: root) }.value
     }
 
@@ -39,11 +39,12 @@ extension MobileLibrary {
         let refs = references()
         let annotations = await withStore { try $0.annotations() } ?? []
         let docs = docs.filter { !$0.isNote }
+        let entries = study.entries
         return await Task.detached {
             let existing = Self.notes(in: root)
             var updated = 0, unchanged = 0
             for d in docs where existing[d.citekey] != nil {
-                switch Self.save(Self.noteInput(d, refs: refs, annotations: annotations), root: root) {
+                switch Self.save(Self.noteInput(d, refs: refs, annotations: annotations, entry: entries[d.citekey] ?? StudyEntry()), root: root) {
                 case .updated: updated += 1
                 default: unchanged += 1
                 }
@@ -52,7 +53,7 @@ extension MobileLibrary {
         }.value
     }
 
-    nonisolated static func noteInput(_ doc: DocRow, refs: [String: RefMeta], annotations: [Hit]) -> LiteratureNote.Input {
+    nonisolated static func noteInput(_ doc: DocRow, refs: [String: RefMeta], annotations: [Hit], entry: StudyEntry = StudyEntry()) -> LiteratureNote.Input {
         let full = refs[doc.citekey].flatMap { $0.source == "index" ? nil : $0 }
         let highlights = annotations.filter { $0.path == doc.path }.map {
             LiteratureNote.Highlight(kind: $0.kind, text: $0.text, comment: $0.comment, pageLabel: $0.pageLabel, pageIndex: $0.pageIndex)
@@ -63,7 +64,9 @@ extension MobileLibrary {
             year: full?.year ?? doc.year, doi: full?.doi,
             journal: full?.type == "article" ? full?.container : nil,
             reference: full.map { References.entry($0) },
-            zoteroKey: nil, highlights: highlights)
+            zoteroKey: nil, status: entry.status, due: entry.due,
+            sample: entry.sample, method: entry.method, findings: entry.findings,
+            highlights: highlights)
     }
 
     nonisolated static func save(_ input: LiteratureNote.Input, root: URL) -> NoteOutcome {

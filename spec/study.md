@@ -1,6 +1,6 @@
 # study.json
 
-Source of truth: `StudyEntry` in `Sources/passage/Study.swift`. The file sits in the app's support folder
+Source of truth: `StudyEntry` in `Sources/PassageCore/StudyEntry.swift`, shared by the Mac and the iPad (the iPad reads and writes the file with `StudyBook` in the same file). The file sits in the app's support folder
 (`~/Library/Application Support/Passage/study.json` on macOS) and holds one entry per citation key.
 
 ```json

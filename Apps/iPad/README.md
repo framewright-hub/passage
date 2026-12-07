@@ -11,11 +11,12 @@ with the views in `PassageMobile/`. The design is in [DESIGN.md](DESIGN.md).
 | Views: setup, sidebar, search, results, passage card, PDF page, documents, Copied, Settings | Built with Xcode 27.2 and run in the iPad (A16) simulator, iOS 27.2, portrait and landscape |
 | Flow in the simulator | Sample library indexed on the device (12 documents, 115 passages, the scanned paper read with text recognition), search, passage marked on its page, copy as on the Mac, Copied kept across launches |
 | Settings | Appearance (light or dark, the default and four premium styles, text size, reading surface, line spacing, reading font, list density, live preview), Citations (APA 7, Pandoc, LaTeX), Library (folders, counts, update, rebuild), Privacy, About. Same keys and style colours as the Mac |
-| Integrations | passage:// links (open a paper on a printed page, search; Copy Link on passages and papers), Shortcuts and Siri (Find in Passage opens a search; Quote from Passage returns a quote with its citation without opening the app), full APA references from BibTeX files, literature notes for Obsidian in the Mac's format. Not on iPad: Zotero's database, the MCP server, automatic paste; Reminders and Calendar wait for the reading list |
+| Integrations | passage:// links (open a paper on a printed page, search; Copy Link on passages and papers), Shortcuts and Siri (Find in Passage opens a search; Quote from Passage returns a quote with its citation without opening the app), full APA references from BibTeX files, literature notes for Obsidian in the Mac's format. Not on iPad: Zotero's database, the MCP server, automatic paste; Reminders and Calendar sync (the iPad gives a notification on the due day instead) |
 | Real iPad | Installed on an iPad Air (M3) with a personal development team; the sample library indexes on the device |
 | Word notes (.docx) | Skipped on iPad until Passage has its own reader; the status line says so |
 | Index paths | When the app's folders move (update, reinstall) or a chosen folder comes back at a new path, the index follows them instead of reading the papers again (spec/index.md, Paths). Checked by `check-ipad.sh --run` and in the simulator |
-| Reading list, matrix, dashboard, drafts, reminders, AI helper | Later milestones (M5, M6) |
+| Plan | Dashboard (counts, reading progress, what is due, matrix progress, last copied), Reading List (status, due date, notification at 9:00 on the due day, overdue in red), Literature Matrix (sample, method, findings, notes per paper; CSV export). Same study.json format as the Mac (spec/study.md); the sample library comes with a sample plan. Checked by `check-ipad.sh --run` and in the simulator |
+| Drafts, Reminders and Calendar sync, AI helper | Later milestones (M6) |
 
 ## Checks
 

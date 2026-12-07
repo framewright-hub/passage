@@ -42,6 +42,8 @@ final class MobileLibrary: ObservableObject {
     }
 
     let supportDir: URL
+    /// Reading list and literature matrix (study.json).
+    let study: MobileStudy
     private let work = DispatchQueue(label: "passage.library", qos: .userInitiated)
     // The store, embedder and searcher are only touched on `work`.
     nonisolated(unsafe) private var store: Store?
@@ -56,10 +58,17 @@ final class MobileLibrary: ObservableObject {
         var values = URLResourceValues(); values.isExcludedFromBackup = true   // the index can be rebuilt from the papers
         try? url.setResourceValues(values)
         self.supportDir = base
+        study = MobileStudy(supportDir: base)
         for s in Source.allCases { if let u = Access.restore("mobile.\(s.rawValue)") { folders[s] = u } }
         usingSample = UserDefaults.standard.bool(forKey: "mobile.sample")
         vault = Access.restore("mobile.vault")
-        if usingSample { applySampleFolders() }
+        if usingSample {
+            applySampleFolders()
+            // a sample installed before the reading list existed gets its plan once
+            if UserDefaults.standard.stringArray(forKey: "mobile.sampleStudyKeys") == nil {
+                study.seedSample(from: Self.sampleRoot.appendingPathComponent("study.json"))
+            }
+        }
         copied = (UserDefaults.standard.data(forKey: "mobile.copied")).flatMap { try? JSONDecoder().decode([CopyEntry].self, from: $0) } ?? []
     }
 
@@ -100,6 +109,7 @@ final class MobileLibrary: ObservableObject {
         }
         if !FileManager.default.fileExists(atPath: Self.sampleRoot.path) { try? FileManager.default.copyItem(at: bundled, to: Self.sampleRoot) }
         applySampleFolders()
+        study.seedSample(from: Self.sampleRoot.appendingPathComponent("study.json"))
         usingSample = true
         UserDefaults.standard.set(true, forKey: "mobile.sample")
         update()
