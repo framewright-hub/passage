@@ -39,6 +39,25 @@ struct LibrarySmoke {
         let recorded = lib.copied.count == min(before + 1, 200)
         print("recorded in Copied: \(recorded)")
 
+        // Integrations: references from the sample .bib, a literature note, the Shortcuts quick search.
+        lib.choose([.bib: sample.appendingPathComponent("Papers/sample.bib")])
+        while lib.indexing != nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+        let ortega = lib.docs.first { $0.citekey == "ortega2023confidence" }!
+        let entry = lib.referenceEntry(ortega)?.map(\.0).joined() ?? ""
+        print("reference: \(entry.prefix(120))")
+        let vault = support.appendingPathComponent("vault")
+        try! FileManager.default.createDirectory(at: vault, withIntermediateDirectories: true)
+        lib.chooseVault(vault)
+        let first = await lib.writeLiteratureNote(ortega), second = await lib.writeLiteratureNote(ortega)
+        let note = (try? String(contentsOf: vault.appendingPathComponent("ortega2023confidence.md"), encoding: .utf8)) ?? ""
+        print("note: \(MobileLibrary.message(first)) / \(MobileLibrary.message(second))")
+        let noteOK = note.contains("citekey: \"ortega2023confidence\"") && note.contains("91 percent") && note.contains("passage://open")
+            && { if case .unchanged = second { return true } else { return false } }()
+        let quick = MobileLibrary.quickSearch("are confident witnesses usually right", supportDir: support)
+        print("quick search: \(quick?.citekey ?? "nothing") p \(quick?.pageLabel ?? "-")")
+        let integrations = entry.contains("Ortega") && entry.contains("2023") && noteOK && quick?.citekey == "ortega2023confidence"
+        print("integrations: \(integrations)")
+
         // The folder moves, as the app's container does on iPadOS after an update: nothing is read again.
         let docsBefore = lib.counts.docs
         let movedTo = sample.deletingLastPathComponent().appendingPathComponent("moved").appendingPathComponent(sample.lastPathComponent)
@@ -53,6 +72,6 @@ struct LibrarySmoke {
             && again.counts.docs == docsBefore && (hit?.path.hasPrefix(MobileLibrary.canonicalPath(movedTo)) ?? false)
             && FileManager.default.fileExists(atPath: hit?.path ?? "")
         print("moved folder: \(again.lastMoved) documents followed, \(st?.new ?? -1) read again, \(st?.skipped ?? -1) unchanged, \(st?.removed ?? -1) removed, result opens: \(followed)")
-        exit(same == queries.count && recorded && followed ? 0 : 1)
+        exit(same == queries.count && recorded && integrations && followed ? 0 : 1)
     }
 }

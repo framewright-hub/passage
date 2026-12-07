@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Settings on the iPad: the categories in the middle column, the chosen page in the detail column,
 /// with the same choices as the Mac's Settings where the iPad can offer them.
@@ -368,6 +369,8 @@ struct LibraryPage: View {
     @ObservedObject var progress: IndexProgress
     @StateObject private var picking = Box<MobileLibrary.Source?>(nil)
     @StateObject private var confirmRebuild = Box(false)
+    @StateObject private var pickingVault = Box(false)
+    @StateObject private var noteStatus = Box("")
 
     var body: some View {
         SettingsScroll {
@@ -395,6 +398,25 @@ struct LibraryPage: View {
             } header: { Text("What Passage has read") }
 
             SettingsGroup {
+                Text("One Markdown note per paper in your Obsidian vault or any folder: the APA reference, a link back to the paper in Passage and every highlight with its page. Your own text below Passage's part is never changed, and a note Passage did not write is left alone. The same notes as Passage on the Mac.")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text("Folder for notes")
+                        Text(library.vault?.lastPathComponent ?? "Not chosen").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(library.vault == nil ? "Choose" : "Change") { pickingVault.value = true }.buttonStyle(.borderless)
+                    if library.vault != nil { Button("Remove", role: .destructive) { library.forgetVault() }.buttonStyle(.borderless) }
+                }
+                if library.vault != nil {
+                    Button("Update All Notes") { Task { noteStatus.value = await library.updateLiteratureNotes() } }
+                    if !noteStatus.value.isEmpty { Text(noteStatus.value).font(.footnote).foregroundStyle(.secondary) }
+                }
+                Text("To write a note, open a paper in Papers and press Literature Note.").font(.footnote).foregroundStyle(.secondary)
+            } header: { Text("Literature notes for Obsidian") }
+
+            SettingsGroup {
                 LazyVGrid(columns: cardColumns, spacing: 10) {
                     ChoiceCard(icon: "arrow.clockwise", title: "Update now", subtitle: "Reads files that are new or changed since the last time.",
                                selected: false) { library.update() }
@@ -406,6 +428,9 @@ struct LibraryPage: View {
         }
         .navigationTitle("Library")
         .modifier(SourcePicker(picking: picking, library: library))
+        .fileImporter(isPresented: $pickingVault.value, allowedContentTypes: [.folder]) { result in
+            if case .success(let url) = result { library.chooseVault(url) }
+        }
         .alert("Rebuild the index?", isPresented: $confirmRebuild.value) {
             Button("Rebuild Index") { library.rebuild() }
             Button("Cancel", role: .cancel) {}

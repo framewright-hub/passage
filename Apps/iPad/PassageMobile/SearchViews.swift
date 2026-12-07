@@ -230,36 +230,41 @@ struct PassageCard: View {
             Button("Narrative") { model.show(library.copy(hit, mode: .narrative)) }
                 .buttonStyle(.bordered).keyboardShortcut(.return, modifiers: .option)
         }
+        if let link = MobileLibrary.link(hit) {
+            Button { Pasteboard.put(link); model.show("Link copied") } label: { Image(systemName: "link") }
+                .buttonStyle(.bordered).accessibilityLabel("Copy a passage link to this page")
+        }
         ShareLink(item: MobileLibrary.text(hit, mode: .quote)) { Image(systemName: "square.and.arrow.up") }
             .buttonStyle(.bordered).accessibilityLabel("Share passage")
     }
 }
 
-/// A paper or a note chosen in All Documents, Papers or Notes: its reference and its first page.
+/// A paper or a note chosen in All Documents, Papers or Notes: its reference, its actions and a page.
 struct DocumentDetail: View {
     let doc: DocRow
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var model: SearchModel
     @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
+    @StateObject private var page = Box(0)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(doc.title).font(look.ui(20, .semibold)).fixedSize(horizontal: false, vertical: true)
-                Text([doc.byline, "\(doc.passages) passages", doc.annotations > 0 ? "\(doc.annotations) highlights" : ""]
+                Text([doc.byline, "\(doc.passages) passages", doc.annotations == 1 ? "1 highlight" : doc.annotations > 1 ? "\(doc.annotations) highlights" : ""]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(look.ui(15)).foregroundStyle(Theme.secondaryText(scheme))
                 if !doc.isNote {
                     Text(MobileLibrary.citation(doc)).font(look.ui(15, .semibold))
-                    HStack(spacing: 8) {
-                        Button("Copy Citation") {
-                            Pasteboard.put(MobileLibrary.citation(doc))
-                            model.show("Citation copied")
-                        }
-                        .buttonStyle(.borderedProminent).foregroundStyle(look.onAccent)
-                        ShareLink(item: URL(fileURLWithPath: doc.path)) { Label("Open In", systemImage: "square.and.arrow.up") }
-                            .buttonStyle(.bordered)
+                    if let entry = library.referenceEntry(doc) {
+                        entry.reduce(Text("")) { $0 + ($1.1 ? Text($1.0).italic() : Text($1.0)) }
+                            .font(look.ui(14)).foregroundStyle(.secondary).textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { actions }
+                        VStack(alignment: .leading, spacing: 8) { actions }
                     }
                 }
             }
@@ -272,7 +277,7 @@ struct DocumentDetail: View {
                 }
                 .background(RoundedRectangle(cornerRadius: 12).fill(look.readingBG(scheme)))
             } else if FileManager.default.fileExists(atPath: doc.path) {
-                PDFPageView(url: URL(fileURLWithPath: doc.path), pageIndex: 0, passage: nil)
+                PDFPageView(url: URL(fileURLWithPath: doc.path), pageIndex: page.value, passage: nil)
                     .readingSurface(look.effectiveSurface)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
             } else {
@@ -282,5 +287,28 @@ struct DocumentDetail: View {
         .padding(20)
         .navigationTitle(doc.title)
         .inlineTitle()
+        // a passage://open link may name the page as printed on it
+        .task(id: "\(doc.id)|\(model.docPage ?? "")") {
+            if let label = model.docPage, let i = await library.pageIndex(docID: doc.id, label: label) { page.value = i }
+            else { page.value = 0 }
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button("Copy Citation") {
+            Pasteboard.put(MobileLibrary.citation(doc))
+            model.show("Citation copied")
+        }
+        .buttonStyle(.borderedProminent).foregroundStyle(look.onAccent)
+        Button("Literature Note") {
+            Task { model.show(MobileLibrary.message(await library.writeLiteratureNote(doc))) }
+        }
+        .buttonStyle(.bordered)
+        Button { Pasteboard.put(PassageLink.open(key: doc.citekey).absoluteString); model.show("Link copied") } label: {
+            Image(systemName: "link")
+        }
+        .buttonStyle(.bordered).accessibilityLabel("Copy a passage link to this paper")
+        ShareLink(item: URL(fileURLWithPath: doc.path)) { Image(systemName: "square.and.arrow.up") }
+            .buttonStyle(.bordered).accessibilityLabel("Open the PDF in another app")
     }
 }

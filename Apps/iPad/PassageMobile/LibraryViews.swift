@@ -12,7 +12,7 @@ struct SetupView: View {
             Text("Passage reads them where they are. Nothing is uploaded, and the search index stays on this iPad.")
                 .foregroundStyle(.secondary)
             SourceRow(source: .pdfs, detail: "Required. iCloud Drive, OneDrive, Google Drive or On My iPad.") { picking.value = .pdfs }
-            SourceRow(source: .bib, detail: "Optional. Gives exact authors, years and citation keys.") { picking.value = .bib }
+            SourceRow(source: .bib, detail: "Optional. Full references for papers, and for literature notes.") { picking.value = .bib }
             SourceRow(source: .notes, detail: "Optional. Markdown and text notes are searched too.") { picking.value = .notes }
             Button("Look around with the sample library") { library.useSample() }
         }

@@ -31,6 +31,8 @@ final class MobileLibrary: ObservableObject {
     @Published private(set) var lastMoved = 0
     @Published private(set) var copied: [CopyEntry] = []
     @Published var usingSample = false
+    /// The folder literature notes are written to (an Obsidian vault or any folder).
+    @Published private(set) var vault: URL?
 
     struct CopyEntry: Identifiable, Codable, Hashable {
         var id = UUID()
@@ -56,6 +58,7 @@ final class MobileLibrary: ObservableObject {
         self.supportDir = base
         for s in Source.allCases { if let u = Access.restore("mobile.\(s.rawValue)") { folders[s] = u } }
         usingSample = UserDefaults.standard.bool(forKey: "mobile.sample")
+        vault = Access.restore("mobile.vault")
         if usingSample { applySampleFolders() }
         copied = (UserDefaults.standard.data(forKey: "mobile.copied")).flatMap { try? JSONDecoder().decode([CopyEntry].self, from: $0) } ?? []
     }
@@ -111,6 +114,19 @@ final class MobileLibrary: ObservableObject {
         folders[.pdfs] = Self.sampleRoot.appendingPathComponent("Papers")
         folders[.notes] = Self.sampleRoot.appendingPathComponent("Notes")
         folders[.bib] = Self.sampleRoot.appendingPathComponent("Papers/sample.bib")
+    }
+
+    func chooseVault(_ url: URL) { Access.remember(url, key: "mobile.vault"); vault = url }
+    func forgetVault() { Access.forget("mobile.vault"); vault = nil }
+
+    /// Runs `body` with the store on the library queue; nil when the index is not open yet.
+    func withStore<T>(_ body: @escaping (Store) throws -> T) async -> T? {
+        await withCheckedContinuation { cont in
+            work.async { [weak self] in
+                guard let store = self?.store else { cont.resume(returning: nil); return }
+                cont.resume(returning: try? body(store))
+            }
+        }
     }
 
     // MARK: Index

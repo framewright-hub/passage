@@ -17,14 +17,10 @@ struct PassageMobileApp: App {
             .tint(look.accent)
             .preferredColorScheme(look.colorScheme)
             .onAppear { if library.hasLibrary { library.update() } }
-            .onOpenURL { url in
-                // passage:// links: search and open work in the alpha; add-reading arrives with the reading list (M5)
-                switch PassageLink.parse(url) {
-                case .search(let q): model.section = .search; model.query = q
-                case .open(let key, _): model.section = .search; model.query = key
-                default: break
-                }
-            }
+            .onOpenURL { url in model.handle(url, library: library) }
+            .onReceive(NotificationCenter.default.publisher(for: .passageSearchRequest)) { _ in model.takeIntentQuery() }
+            .onChange(of: library.docs) { _, _ in model.openPendingLink(library: library) }
+            .onAppear { model.takeIntentQuery() }
         }
     }
 }
@@ -69,6 +65,10 @@ final class SearchModel: ObservableObject {
     @Published var selectedDoc: Int64?
     /// The page shown in the detail column when Settings is open.
     @Published var settingsPage: SettingsPageID = .appearance
+    /// The page a passage://open link named, as printed on the page; nil opens the first page.
+    @Published var docPage: String?
+    /// A passage://open link that came before the library was read; opened when the documents are there.
+    private var pendingOpen: (key: String, page: String?)?
     /// Which column a compact window (Slide Over, narrow Split View) shows.
     @Published var compactColumn: NavigationSplitViewColumn = .content
     @Published var toast: String?
@@ -95,7 +95,38 @@ final class SearchModel: ObservableObject {
     }
 
     func choose(_ h: Hit) { selected = h.chunkID; compactColumn = .detail }
-    func choose(_ d: DocRow) { selectedDoc = d.id; compactColumn = .detail }
+    func choose(_ d: DocRow) { selectedDoc = d.id; docPage = nil; compactColumn = .detail }
+
+    /// passage:// links (spec/links.md): open a paper on a page, run a search. A link never names a file,
+    /// deletes or sends anything.
+    func handle(_ url: URL, library: MobileLibrary) {
+        switch PassageLink.parse(url) {
+        case .search(let q):
+            open(.search); query = q
+        case .open(let key, let page):
+            pendingOpen = (key, page)
+            openPendingLink(library: library)
+        case .addReading:
+            show("The reading list comes to Passage for iPad later.")
+        case nil:
+            show("Passage does not understand this link.")
+        }
+    }
+
+    func openPendingLink(library: MobileLibrary) {
+        guard let p = pendingOpen, let d = library.docs.first(where: { $0.citekey == p.key }) else { return }
+        pendingOpen = nil
+        section = d.isNote ? .notes : .all
+        selectedDoc = d.id
+        docPage = p.page
+        compactColumn = .detail
+    }
+
+    /// A search sent by the Find in Passage action in Shortcuts or Siri.
+    func takeIntentQuery() {
+        guard let q = IntentInbox.take() else { return }
+        open(.search); query = q
+    }
 
     func show(_ message: String) {
         toast = message
