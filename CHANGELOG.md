@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - Search: results with the same score now always come in the same order. Before, their order could change from one search to the next.
 - Drafts: Cite and Quote never put a citation inside another one. With the cursor inside `[@key, p. 4]` or `@key`, the new citation goes right after it.
