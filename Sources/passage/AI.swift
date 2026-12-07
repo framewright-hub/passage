@@ -159,11 +159,22 @@ final class Assistant: ObservableObject {
             self.status = "Asking \(self.provider.label)…"
             let c = self.client
             let providerName = self.provider.label + (self.model.isEmpty ? "" : " \u{00B7} \(self.model)")
+            let more = AskMore(first: sources) { query, limit in
+                let hits = await lib.search(query, limit: limit)
+                return await MainActor.run {
+                    hits.filter { !$0.text.isEmpty }.map { h in
+                        AskSource(n: 0, title: h.title, citation: lib.citation(h), text: h.text, path: h.path, pageIndex: h.pageIndex)
+                    }
+                }
+            }
             Task {
                 do {
-                    let answer = try await c.complete(system: Self.system, prompt: prompt)
+                    let answer = c.provider == .apple
+                        ? try await c.appleAnswer(system: Self.system, prompt: prompt, more: more)
+                        : try await c.complete(system: Self.system, prompt: prompt)
+                    let all = sources + more.found
                     await MainActor.run {
-                        let rec = AskRecord(question: q, answer: answer, sources: sources, provider: providerName, date: Date())
+                        let rec = AskRecord(question: q, answer: answer, sources: all, provider: providerName, date: Date())
                         self.history.insert(rec, at: 0)
                         if self.history.count > 100 { self.history.removeLast(self.history.count - 100) }
                         self.selected = rec.id

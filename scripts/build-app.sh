@@ -47,6 +47,27 @@ cp "$BIN" "$APP/Contents/MacOS/Passage"
 # debug symbols hold the build machine's paths (home folder, project folders); the app does not need them
 strip -S "$APP/Contents/MacOS/Passage"
 cp packaging/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
+
+# Shortcuts, Siri and Spotlight actions (Sources/passage/Intents.swift): the system reads them from
+# Metadata.appintents, which only Xcode's appintentsmetadataprocessor can make. Without Xcode the app is
+# built as before, without the actions.
+INTENTS_TOOL="$(xcrun --find appintentsmetadataprocessor 2>/dev/null || true)"
+CONSTS=$(find "$(dirname "$(dirname "$BIN")")/out/Intermediates.noindex" -path "*/Release/passage-p.build/*" -name "*.swiftconstvalues" 2>/dev/null || true)
+if [[ -n $INTENTS_TOOL && -n $CONSTS ]]; then
+  LISTS="$(mktemp -d)"
+  ls "$PWD"/Sources/PassageCore/*.swift "$PWD"/Sources/PassageApple/*.swift "$PWD"/Sources/passage/*.swift > "$LISTS/sources"
+  for c in ${(f)CONSTS}; do realpath "$c"; done > "$LISTS/consts"
+  XCODE_BUILD="$(xcodebuild -version 2>/dev/null | awk '/Build version/ { print $3 }')"
+  "$INTENTS_TOOL" --output "$APP/Contents/Resources" --toolchain-dir "$(dirname "$(dirname "$(dirname "$INTENTS_TOOL")")")" \
+    --module-name passage --sdk-root "$(xcrun --show-sdk-path)" --xcode-version "${XCODE_BUILD:-unknown}" \
+    --platform-family macOS --deployment-target 14.0 --target-triple arm64-apple-macos14.0 \
+    --source-file-list "$LISTS/sources" --swift-const-vals-list "$LISTS/consts" --quiet-warnings 2>&1 \
+    | grep -iE "error|warning" || true
+  [[ -d "$APP/Contents/Resources/Metadata.appintents" ]] && echo "Shortcuts actions: Metadata.appintents added" \
+    || echo "Shortcuts actions: metadata not made, the app works without them" >&2
+else
+  echo "Shortcuts actions skipped: needs Xcode (appintentsmetadataprocessor)" >&2
+fi
 # the fictional sample library, generated from sample/source by the app itself
 rm -rf build/sample && "$BIN" make-sample sample/source build/sample >/dev/null
 cp -R "build/sample/Passage Sample Library" "$APP/Contents/Resources/"

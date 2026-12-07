@@ -76,8 +76,10 @@ final class Study: ObservableObject {
             let chosen = AIPrompts.matrixPassages((try? Store(path: path).passages(docID: doc.id)) ?? [])
             Task {
                 do {
-                    let raw = try await client.complete(system: Self.system, prompt: AIPrompts.matrixPrompt(title: doc.title, passages: chosen))
-                    let o = AIPrompts.parseMatrix(raw)
+                    let prompt = AIPrompts.matrixPrompt(title: doc.title, passages: chosen)
+                    let o: [String: String]
+                    if let typed = try await client.appleMatrixRow(system: Self.system, prompt: prompt) { o = typed }
+                    else { o = AIPrompts.parseMatrix(try await client.complete(system: Self.system, prompt: prompt)) }
                     await MainActor.run {
                         var e = self.entry(key)
                         if o.isEmpty { self.status = "The answer could not be read. Try again." }
@@ -197,7 +199,7 @@ struct ReadingList: View {
                     HStack {
                         Text(d.byline).lineLimit(1)
                         Spacer()
-                        if let due = e.due { Text(due.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(due < Calendar.current.startOfDay(for: Date()) ? .red : .secondary) }
+                        if let due = e.due { Text(due.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(due < Calendar.current.startOfDay(for: Date()) ? Appearance.shared.danger : .secondary) }
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }

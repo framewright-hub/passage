@@ -74,7 +74,7 @@ struct AskDetail: View {
                     ForEach(r.sources, id: \.self) { s in
                         HStack(alignment: .top, spacing: 10) {
                             Text("\(s.n)").font(.callout.monospacedDigit().weight(.semibold)).frame(width: 22, height: 22)
-                                .background(Circle().fill(Color.accentColor.opacity(0.15)))
+                                .background(Circle().fill(Appearance.shared.accent.opacity(0.15)))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(s.title).font(.callout.weight(.medium)).lineLimit(1)
                                 Text(s.text).font(.callout).foregroundStyle(.secondary).lineLimit(4).textSelection(.enabled)
@@ -102,7 +102,7 @@ struct AskDetail: View {
         for s in r.sources.reversed() {
             while let range = out.range(of: "[\(s.n)]") {
                 var rep = AttributedString("[\(s.n)]")
-                rep.foregroundColor = .accentColor
+                rep.foregroundColor = Appearance.shared.accent
                 rep.font = .body.weight(.semibold)
                 out.replaceSubrange(range, with: rep)
                 break
@@ -173,8 +173,8 @@ struct AddToDraftButton: View {
 
 struct AISettingsSection: View {
     @ObservedObject var ai: Assistant
-    @StateObject private var key = Box("")
-    @StateObject private var customModel = Box(false)
+    @State private var key = ""
+    @State private var customModel = false
 
     var method: AIMethod? { ai.provider.method }
 
@@ -216,7 +216,7 @@ struct AISettingsSection: View {
             HStack(spacing: 10) {
                 Image(systemName: p == .off ? "power.circle" : good ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                     .font(.title2)
-                    .foregroundStyle(p == .off ? Color.secondary : good ? Color.green : Color.orange)
+                    .foregroundStyle(p == .off ? Color.secondary : good ? Appearance.shared.success : Color.orange)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(p == .off ? "AI helper is off" : p.label).font(.headline)
                     Text(p == .off ? "Nothing leaves this Mac." : good ? "Ready to use" : (st?.message ?? "Not checked yet. Press Test Connection."))
@@ -239,7 +239,7 @@ struct AISettingsSection: View {
                 }
                 .font(.callout)
             }
-            if !key.value.isEmpty {
+            if !key.isEmpty {
                 Label("The key you typed is not saved yet. Press Save next to it.", systemImage: "exclamationmark.circle")
                     .font(.caption).foregroundStyle(.orange)
             } else {
@@ -265,7 +265,7 @@ struct AISettingsSection: View {
                 HStack {
                     Image(systemName: m.icon).font(.title3).foregroundStyle(selected ? Appearance.shared.accent : .secondary)
                     Spacer()
-                    if anyReady { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help("Something is ready to use") }
+                    if anyReady { Image(systemName: "checkmark.circle.fill").foregroundStyle(Appearance.shared.success).help("Something is ready to use") }
                 }
                 Text(m.title).font(.callout.weight(.semibold)).multilineTextAlignment(.leading)
                 Text(m.subtitle).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
@@ -299,7 +299,7 @@ struct AISettingsSection: View {
         let p = ai.provider
         if let st = ai.ready[p] {
             Label(st.message, systemImage: st.ok ? "checkmark.circle.fill" : "exclamationmark.circle")
-                .foregroundStyle(st.ok ? .green : .orange).font(.callout)
+                .foregroundStyle(st.ok ? Appearance.shared.success : .orange).font(.callout)
         }
         if !p.note.isEmpty { Text(p.note).font(.caption).foregroundStyle(.secondary) }
 
@@ -309,9 +309,9 @@ struct AISettingsSection: View {
         }
         if p.needsKey {
             HStack {
-                SecureField(ai.hasKey(p) ? "Key saved in Keychain" : "Paste your \(p.label) API key", text: $key.value)
+                SecureField(ai.hasKey(p) ? "Key saved in Keychain" : "Paste your \(p.label) API key", text: $key)
                     .onSubmit { save(p) }
-                Button("Save") { save(p) }.disabled(key.value.isEmpty)
+                Button("Save") { save(p) }.disabled(key.isEmpty)
                 if ai.hasKey(p) { Button("Remove", role: .destructive) { ai.setKey(p, ""); ai.detect() } }
             }
         }
@@ -340,7 +340,7 @@ struct AISettingsSection: View {
         }
         if !ai.status.isEmpty {
             Label(ai.status, systemImage: ai.statusOK == true ? "checkmark.circle.fill" : ai.statusOK == false ? "xmark.octagon.fill" : "info.circle")
-                .foregroundStyle(ai.statusOK == true ? .green : ai.statusOK == false ? .red : .secondary)
+                .foregroundStyle(ai.statusOK == true ? Appearance.shared.success : ai.statusOK == false ? Appearance.shared.danger : .secondary)
                 .font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
         if p.company == nil {
@@ -352,8 +352,8 @@ struct AISettingsSection: View {
     }
 
     func save(_ p: AIProvider) {
-        guard !key.value.isEmpty else { return }
-        ai.setKey(p, key.value); key.value = ""; ai.detect()
+        guard !key.isEmpty else { return }
+        ai.setKey(p, key); key = ""; ai.detect()
     }
 
     /// A list to choose from wherever the provider can tell which models exist, so no name has to be typed.

@@ -273,6 +273,46 @@ struct AIClient {
         throw AIError.notConfigured(Self.appleStatus().message)
     }
 
+    /// Apple Intelligence fills a matrix row as a typed answer (guided generation): no JSON to parse, no
+    /// missing fields. nil when Apple Intelligence is not the provider or not available; the caller then asks as text.
+    func appleMatrixRow(system: String, prompt: String) async throws -> [String: String]? {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, iOS 26.0, *), provider == .apple {
+            let st = Self.appleStatus()
+            guard st.ok else { throw AIError.notConfigured(st.message) }
+            let session = LanguageModelSession(instructions: system)
+            do {
+                let row = try await session.respond(to: prompt, generating: MatrixRowAnswer.self).content
+                return ["sample": row.sample, "method": row.method, "findings": row.findings]
+            } catch {
+                throw AIError.failed("Apple Intelligence could not fill the row: \(error.localizedDescription)")
+            }
+        }
+        #endif
+        return nil
+    }
+
+    /// Apple Intelligence answers a question with a search tool: when the passages found first do not answer it,
+    /// the model searches the library again in its own words, and the new passages are numbered after the first
+    /// ones so its [n] references stay valid. Falls back to one plain answer if the tool run fails.
+    func appleAnswer(system: String, prompt: String, more: AskMore) async throws -> String {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, iOS 26.0, *) {
+            let st = Self.appleStatus()
+            guard st.ok else { throw AIError.notConfigured(st.message) }
+            let tool = LibrarySearchTool(more: more)
+            let session = LanguageModelSession(tools: [tool], instructions: system + " " + AskMore.toolNote)
+            do {
+                return try await session.respond(to: prompt).content.trimmingCharacters(in: .whitespacesAndNewlines)
+            } catch {
+                more.reset()
+                return try await apple(system: system, prompt: prompt)
+            }
+        }
+        #endif
+        throw AIError.notConfigured(Self.appleStatus().message)
+    }
+
     // MARK: OpenAI-compatible APIs and local servers
 
     func endpoint() throws -> String {
@@ -613,3 +653,68 @@ struct AIClient {
 #endif
 }
 
+/// Passages the on-device model found with its search tool during one question, numbered after the first ones.
+final class AskMore: @unchecked Sendable {
+    static let toolNote = "If the passages do not answer the question, call searchLibrary with other words; it returns more numbered passages you may cite the same way."
+    /// The on-device model has a small context window, so it gets at most this many extra passages.
+    static let limit = 4
+    private let lock = NSLock()
+    private let start: Int
+    private var seen: Set<String>
+    private(set) var found: [AskSource] = []
+    private(set) var searches = 0
+    let search: @Sendable (String, Int) async -> [AskSource]
+
+    init(first: [AskSource], search: @escaping @Sendable (String, Int) async -> [AskSource]) {
+        start = first.count; seen = Set(first.map(\.text)); self.search = search
+    }
+
+    func reset() { lock.withLock { found = [] } }
+
+    /// New passages for a query, numbered on from the last one, as the text the model reads.
+    func next(_ query: String) async -> String {
+        let (room, n) = lock.withLock { () -> (Int, Int) in searches += 1; return (Self.limit - found.count, searches) }
+        guard room > 0, n <= 3 else { return "No more searches. Answer from the passages you have." }
+        let hits = await search(query, 6)
+        let added = lock.withLock { () -> [AskSource] in
+            var added: [AskSource] = []
+            for var s in hits where !seen.contains(s.text) && added.count < min(2, room) {
+                seen.insert(s.text)
+                s.n = start + found.count + added.count + 1
+                added.append(s)
+            }
+            found += added
+            return added
+        }
+        if added.isEmpty { return "Nothing new in the library for \u{201C}\(query)\u{201D}." }
+        return added.map { "[\($0.n)] \($0.title), \($0.citation)\n\($0.text)" }.joined(separator: "\n\n")
+    }
+}
+
+#if canImport(FoundationModels)
+@available(macOS 26.0, iOS 26.0, *)
+@Generable(description: "One row of a literature review matrix, taken only from the passages")
+struct MatrixRowAnswer {
+    @Guide(description: "Who and how many were studied (participants, cases, documents or data set), at most 35 words, ending with the passage numbers used like [2][5]; Not reported in the indexed text if absent")
+    var sample: String
+    @Guide(description: "Design and measures, at most 35 words, ending with the passage numbers used like [2][5]; Not reported in the indexed text if absent")
+    var method: String
+    @Guide(description: "Main results, at most 35 words, ending with the passage numbers used like [2][5]; Not reported in the indexed text if absent")
+    var findings: String
+}
+
+@available(macOS 26.0, iOS 26.0, *)
+struct LibrarySearchTool: Tool {
+    let name = "searchLibrary"
+    let description = "Searches the student's own library for more passages on a topic. Returns numbered passages with their citations."
+    let more: AskMore
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "What to look for, in a few plain words")
+        var query: String
+    }
+
+    func call(arguments: Arguments) async throws -> String { await more.next(arguments.query) }
+}
+#endif

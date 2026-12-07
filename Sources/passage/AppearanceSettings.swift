@@ -11,8 +11,8 @@ struct AppearanceSettings: View {
                 mode("light", "Light", "Always light.", "sun.max")
                 mode("dark", "Dark", "Always dark.", "moon")
             }
-            .disabled(look.styled).opacity(look.styled ? 0.5 : 1)
-            if look.styled {
+            .disabled(look.fixesMode).opacity(look.fixesMode ? 0.5 : 1)
+            if look.fixesMode {
                 Text("The \(look.palette.name) style sets light or dark itself.").font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -39,7 +39,7 @@ struct AppearanceSettings: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack { Text("Reading surface"); Spacer(); Text("Passages, notes, drafts and the PDF").font(.caption).foregroundStyle(.secondary) }
                 HStack(spacing: 10) {
-                    ForEach(ReadingSurface.allCases) { s in surfaceCard(s) }
+                    ForEach(ReadingSurface.choices) { s in surfaceCard(s) }
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -90,7 +90,7 @@ struct AppearanceSettings: View {
     }
 
     func mode(_ tag: String, _ title: String, _ subtitle: String, _ icon: String) -> some View {
-        OptionCard(icon: icon, title: title, subtitle: subtitle, selected: !look.styled && look.mode == tag, minHeight: 84) { look.mode = tag }
+        OptionCard(icon: icon, title: title, subtitle: subtitle, selected: !look.fixesMode && look.mode == tag, minHeight: 84) { look.mode = tag }
     }
 
     func spacing(_ tag: String, _ title: String, _ subtitle: String, _ gap: CGFloat) -> some View {
@@ -130,14 +130,14 @@ struct AppearanceSettings: View {
                         (p.group == .native ? Color(nsColor: .windowBackgroundColor) : p.sidebar).frame(width: 30)
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(0..<3) { i in
-                                RoundedRectangle(cornerRadius: 1.5).fill((p.dark ? Color.white : Color.black).opacity(i == 0 ? 0.45 : 0.18))
+                                RoundedRectangle(cornerRadius: 1.5).fill((p.adaptive ? Color(nsColor: Desk.ink) : p.dark ? Color.white : Color.black).opacity(i == 0 ? 0.45 : 0.18))
                                     .frame(width: i == 0 ? 44 : 58, height: 3)
                             }
                         }
                         .padding(7).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .background(p.group == .native ? Color(nsColor: .textBackgroundColor) : p.content)
                     }
-                    Circle().fill(p.group == .native ? Color.accentColor : p.accent).frame(width: 8, height: 8)
+                    Circle().fill(p.group == .native ? Color.accentColor : (p.fill ?? p.accent)).frame(width: 8, height: 8)
                         .frame(maxWidth: .infinity, alignment: .trailing).padding(6)
                 }
                 .frame(height: 48)
@@ -145,6 +145,7 @@ struct AppearanceSettings: View {
                 HStack(spacing: 4) {
                     Text(p.name).font(.caption).lineLimit(1)
                     if p.group == .native { Text("Default").font(.caption).foregroundStyle(.secondary) }
+                    if p.adaptive { Image(systemName: "circle.lefthalf.filled").font(.caption2).foregroundStyle(.secondary).help("Light and dark") }
                 }
             }
             .padding(6)

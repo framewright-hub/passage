@@ -79,9 +79,9 @@ struct DashboardView: View {
     @ObservedObject var drafts = Drafts.shared
     @ObservedObject var study = Study.shared
     @ObservedObject var look = Appearance.shared
-    @StateObject private var summaries = Box<[DraftSummary]>([])
-    @StateObject private var tourDone = Box<Set<String>>(Set(UserDefaults.standard.stringArray(forKey: "sample.tourDone") ?? []))
-    @StateObject private var tourVisible = Box(UserDefaults.standard.bool(forKey: "sample.tourVisible"))
+    @State private var summaries: [DraftSummary] = []
+    @State private var tourDone: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "sample.tourDone") ?? [])
+    @State private var tourVisible = UserDefaults.standard.bool(forKey: "sample.tourVisible")
 
     var papers: [DocRow] { lib.docs.filter { !$0.isNote } }
     var today: Date { Calendar.current.startOfDay(for: Date()) }
@@ -117,9 +117,9 @@ struct DashboardView: View {
 
     func refresh() {
         drafts.refresh()
-        summaries.value = DraftSummary.load(drafts.items, refs: lib.refs)
-        tourVisible.value = UserDefaults.standard.bool(forKey: "sample.tourVisible")
-        tourDone.value = Set(UserDefaults.standard.stringArray(forKey: "sample.tourDone") ?? [])
+        summaries = DraftSummary.load(drafts.items, refs: lib.refs)
+        tourVisible = UserDefaults.standard.bool(forKey: "sample.tourVisible")
+        tourDone = Set(UserDefaults.standard.stringArray(forKey: "sample.tourDone") ?? [])
     }
 
     // MARK: navigation
@@ -151,7 +151,7 @@ struct DashboardView: View {
             stat("Papers", "\(papers.count)", "\(lib.passageCount.formatted()) passages", "doc.richtext", .papers)
             stat("Notes", "\(lib.docs.count - papers.count)", "searched with your papers", "note.text", .notes)
             stat("Highlights", "\(lib.annotations.count)", "from your PDFs", "highlighter", .highlights)
-            stat("Drafts", "\(drafts.items.count)", "\(summaries.value.reduce(0) { $0 + $1.words }.formatted()) words written", "square.and.pencil", .drafts)
+            stat("Drafts", "\(drafts.items.count)", "\(summaries.reduce(0) { $0 + $1.words }.formatted()) words written", "square.and.pencil", .drafts)
             stat("To read", "\(toRead)", overdue > 0 ? "\(overdue) overdue" : "nothing overdue", "calendar.badge.clock", .reading, warn: overdue > 0)
         }
     }
@@ -166,7 +166,7 @@ struct DashboardView: View {
                 }
                 .font(.callout)
                 Text(value).font(look.ui(26, .semibold)).monospacedDigit()
-                Text(note).font(.caption).foregroundStyle(warn ? .red : .secondary).lineLimit(1)
+                Text(note).font(.caption).foregroundStyle(warn ? Appearance.shared.danger : .secondary).lineLimit(1)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -222,26 +222,26 @@ struct DashboardView: View {
                 Button("Use My Own Library") { model.settingsCategory = .library; model.section = .settings }
                 Button("Remove Sample") { SampleLibrary.remove(lib: lib); refresh() }
             }
-            if tourVisible.value {
+            if tourVisible {
                 Divider()
                 HStack {
                     Text("Seven things to try").font(.subheadline.weight(.semibold))
-                    Text("\(steps.filter { tourDone.value.contains($0.id) }.count) of \(steps.count) done").font(.caption).foregroundStyle(.secondary)
+                    Text("\(steps.filter { tourDone.contains($0.id) }.count) of \(steps.count) done").font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    Button("Hide") { UserDefaults.standard.set(false, forKey: "sample.tourVisible"); tourVisible.value = false }
+                    Button("Hide") { UserDefaults.standard.set(false, forKey: "sample.tourVisible"); tourVisible = false }
                         .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 10, alignment: .top)], alignment: .leading, spacing: 10) {
                     ForEach(Array(steps.enumerated()), id: \.element.id) { i, s in
-                        let done = tourDone.value.contains(s.id)
+                        let done = tourDone.contains(s.id)
                         Button {
-                            tourDone.value.insert(s.id)
-                            UserDefaults.standard.set(Array(tourDone.value), forKey: "sample.tourDone")
+                            tourDone.insert(s.id)
+                            UserDefaults.standard.set(Array(tourDone), forKey: "sample.tourDone")
                             s.go()
                         } label: {
                             HStack(alignment: .top, spacing: 9) {
                                 Image(systemName: done ? "checkmark.circle.fill" : "\(i + 1).circle")
-                                    .font(.title3).foregroundStyle(done ? Color.green : look.accent)
+                                    .font(.title3).foregroundStyle(done ? Appearance.shared.success : look.accent)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(s.title).font(.callout.weight(.semibold))
                                     Text(s.detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
@@ -272,19 +272,19 @@ struct DashboardView: View {
 
     private var writing: some View {
         DashCard(title: "Writing", icon: "square.and.pencil", link: "All drafts", action: { model.section = .drafts }) {
-            if summaries.value.isEmpty {
+            if summaries.isEmpty {
                 Text("No drafts yet. A draft is a paper you write here with citations from your library, exported as an APA 7 PDF or Word file.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("New Draft") { drafts.newDraft(); model.section = .drafts }
             }
-            ForEach(summaries.value.sorted { ($0.deadline ?? .distantFuture, $1.modified) < ($1.deadline ?? .distantFuture, $0.modified) }.prefix(5)) { s in
+            ForEach(summaries.sorted { ($0.deadline ?? .distantFuture, $1.modified) < ($1.deadline ?? .distantFuture, $0.modified) }.prefix(5)) { s in
                 DashRow(action: { open(draft: s.url) }) {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(s.title).font(.callout.weight(.medium)).lineLimit(1)
                             Spacer()
                             if let d = s.daysLeft {
-                                Text(dueText(d)).font(.caption).foregroundStyle(d < 0 ? .red : d <= 3 ? .orange : .secondary)
+                                Text(dueText(d)).font(.caption).foregroundStyle(d < 0 ? Appearance.shared.danger : d <= 3 ? .orange : .secondary)
                             }
                         }
                         if let t = s.target, t > 0 {
@@ -303,7 +303,7 @@ struct DashboardView: View {
                         .font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                if s.id != summaries.value.last?.id { Divider() }
+                if s.id != summaries.last?.id { Divider() }
             }
         }
     }
@@ -344,7 +344,7 @@ struct DashboardView: View {
                         Spacer()
                         if let due = e.due {
                             let days = Calendar.current.dateComponents([.day], from: today, to: due).day ?? 0
-                            Text(dueText(days)).font(.caption).foregroundStyle(days < 0 ? .red : days <= 2 ? .orange : .secondary)
+                            Text(dueText(days)).font(.caption).foregroundStyle(days < 0 ? Appearance.shared.danger : days <= 2 ? .orange : .secondary)
                         } else {
                             Text("reading").font(.caption).foregroundStyle(.secondary)
                         }
@@ -357,11 +357,11 @@ struct DashboardView: View {
     /// Which papers carry the writing: how many drafts cite each one, and which are not used anywhere yet.
     private var sources: some View {
         var uses: [String: [DraftSummary]] = [:]
-        for s in summaries.value { for k in s.cited { uses[k, default: []].append(s) } }
+        for s in summaries { for k in s.cited { uses[k, default: []].append(s) } }
         let used = papers.filter { uses[$0.citekey] != nil }.sorted { uses[$0.citekey]!.count > uses[$1.citekey]!.count }
         let unused = papers.filter { uses[$0.citekey] == nil }
         return DashCard(title: "Sources across your drafts", icon: "point.3.connected.trianglepath.dotted") {
-            if papers.isEmpty || summaries.value.isEmpty {
+            if papers.isEmpty || summaries.isEmpty {
                 Text("When you cite papers in drafts, this shows which papers you rely on and which you have not used yet.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
