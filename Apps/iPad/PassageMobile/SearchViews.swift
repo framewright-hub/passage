@@ -5,22 +5,26 @@ import UniformTypeIdentifiers
 struct ResultsColumn: View {
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var model: SearchModel
+    @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
     @FocusState private var focused: Bool
 
     var body: some View {
-        switch model.section {
-        case .search, .highlights: searchList
-        case .all, .papers, .notes: DocumentList(filter: model.section)
-        case .copied: CopiedList()
-        case .settings: SettingsView()
+        Group {
+            switch model.section {
+            case .search, .highlights: searchList
+            case .all, .papers, .notes: DocumentList(filter: model.section)
+            case .copied: CopiedList()
+            case .settings: SettingsCategories()
+            }
         }
+        .background(look.style == nil ? Color.clear : look.content(scheme))
     }
 
     private var searchList: some View {
         VStack(spacing: 12) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.indigo).accessibilityHidden(true)
+                Image(systemName: "magnifyingglass").foregroundStyle(look.accent).accessibilityHidden(true)
                 TextField("Describe the passage in your own words", text: $model.query)
                     .focused($focused)
                     .submitLabel(.search)
@@ -31,7 +35,8 @@ struct ResultsColumn: View {
                 }
             }
             .padding(.horizontal, 14).frame(minHeight: 46)
-            .background(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.indigo, lineWidth: 2))
+            .background(RoundedRectangle(cornerRadius: 12).fill(look.card(scheme)))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(look.accent, lineWidth: 2))
 
             HStack(spacing: 6) {
                 ForEach([("all", "All"), ("papers", "Papers"), ("highlights", "Highlights"), ("notes", "Notes")], id: \.0) { key, label in
@@ -39,8 +44,8 @@ struct ResultsColumn: View {
                         .font(.subheadline.weight(model.filter == key ? .semibold : .regular))
                         .lineLimit(1).fixedSize()
                         .padding(.horizontal, 12).frame(minHeight: 44)
-                        .background(Capsule().fill(model.filter == key ? Theme.selection(scheme) : .clear))
-                        .overlay(Capsule().strokeBorder(model.filter == key ? Theme.indigo : Color.secondary.opacity(0.4)))
+                        .background(Capsule().fill(model.filter == key ? look.selection(scheme) : .clear))
+                        .overlay(Capsule().strokeBorder(model.filter == key ? look.accent : Color.secondary.opacity(0.4)))
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(model.filter == key ? .isSelected : [])
                 }
@@ -58,18 +63,21 @@ struct ResultsColumn: View {
                     Button { model.choose(h) } label: { ResultRow(hit: h).contentShape(Rectangle()) }
                         .buttonStyle(.plain)
                         .listRowBackground(RoundedRectangle(cornerRadius: 12)
-                            .fill(model.selected == h.chunkID ? Theme.selection(scheme) : .clear))
+                            .fill(model.selected == h.chunkID ? look.selection(scheme) : .clear))
                         .accessibilityAddTraits(model.selected == h.chunkID ? .isSelected : [])
                         .contextMenu { CopyMenu(hit: h) }
                 }
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
         }
         .padding(.horizontal, 16).padding(.top, 12)
-        .navigationTitle("Search")
+        .navigationTitle(model.section == .highlights ? "Highlights" : "Search")
         .inlineTitle()
-        .onAppear { focused = model.query.isEmpty }
-        .task(id: model.query + "|" + model.filter) {
+        // No focus on launch: on an iPad without a keyboard the on-screen keyboard would cover half the window.
+        // Command-F focuses the field, as on the Mac.
+        .background { Button("Find") { focused = true }.keyboardShortcut("f", modifiers: .command).hidden() }
+        .task(id: model.query + "|" + model.filter + "|" + look.citationFormat) {
             try? await Task.sleep(nanoseconds: 300_000_000)   // search when typing pauses
             await model.run(on: library)
         }
@@ -88,20 +96,21 @@ struct ResultsColumn: View {
 
 struct ResultRow: View {
     let hit: Hit
+    @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(hit.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-            Text(hit.text).font(.callout).lineLimit(4)
+        VStack(alignment: .leading, spacing: look.compact ? 3 : 6) {
+            Text(hit.title).font(look.ui(14, .semibold)).lineLimit(1)
+            Text(hit.text).font(look.ui(15)).lineLimit(look.compact ? 3 : 4)
             HStack(spacing: 6) {
-                Text(MobileLibrary.citation(hit)).font(.caption)
+                Text(MobileLibrary.citation(hit)).font(look.ui(12))
                     .padding(.horizontal, 8).padding(.vertical, 2)
                     .background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.4)))
-                Text(kindLabel).font(.caption).foregroundStyle(Theme.secondaryText(scheme))
+                Text(kindLabel).font(look.ui(12)).foregroundStyle(Theme.secondaryText(scheme))
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, look.rowPadding)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(MobileLibrary.citation(hit)). \(hit.text)")
     }
@@ -120,49 +129,57 @@ struct CopyMenu: View {
     var body: some View {
         Button("Copy Quote and Citation") { model.show(library.copy(hit, mode: .quote)) }
         Button("Copy Citation") { model.show(library.copy(hit, mode: .citation)) }
-        Button("Copy Narrative") { model.show(library.copy(hit, mode: .narrative)) }
+        if MobileLibrary.format == "apa" { Button("Copy Narrative") { model.show(library.copy(hit, mode: .narrative)) } }
     }
 }
 
-/// The detail column: the chosen passage with its actions, and its page.
+/// The detail column: the chosen passage with its actions and its page, a chosen document, or a settings page.
 struct DetailColumn: View {
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var model: SearchModel
+    @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        if [.all, .papers, .notes].contains(model.section) {
-            if let d = library.docs.first(where: { $0.id == model.selectedDoc }) {
-                DocumentDetail(doc: d)
-            } else {
-                Text("Choose a paper or a note to see it here.")
-                    .foregroundStyle(Theme.secondaryText(scheme))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        } else if let h = model.selectedHit, model.section == .search || model.section == .highlights {
-            VStack(alignment: .leading, spacing: 14) {
-                PassageCard(hit: h)
-                if MobileLibrary.isNote(h) {
-                    Spacer()
-                } else if FileManager.default.fileExists(atPath: h.path) {
-                    PDFPageView(url: URL(fileURLWithPath: h.path), pageIndex: h.pageIndex, passage: h.text)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .accessibilityLabel("Page \(h.pageLabel ?? "") of \(h.title)")
+        Group {
+            if model.section == .settings {
+                SettingsPage(page: model.settingsPage)
+            } else if [.all, .papers, .notes].contains(model.section) {
+                if let d = library.docs.first(where: { $0.id == model.selectedDoc }) {
+                    DocumentDetail(doc: d)
                 } else {
-                    VStack(spacing: 10) {
-                        Text("This PDF is no longer in your folder.")
-                        Button("Update Library") { library.update() }
-                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    placeholder("Choose a paper or a note to see it here.")
                 }
+            } else if let h = model.selectedHit, model.section == .search || model.section == .highlights {
+                VStack(alignment: .leading, spacing: 14) {
+                    PassageCard(hit: h)
+                    if MobileLibrary.isNote(h) {
+                        Spacer()
+                    } else if FileManager.default.fileExists(atPath: h.path) {
+                        PDFPageView(url: URL(fileURLWithPath: h.path), pageIndex: h.pageIndex, passage: h.text)
+                            .readingSurface(look.effectiveSurface)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .accessibilityLabel("Page \(h.pageLabel ?? "") of \(h.title)")
+                    } else {
+                        VStack(spacing: 10) {
+                            Text("This PDF is no longer in your folder.")
+                            Button("Update Library") { library.update() }
+                        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .padding(20)
+                .navigationTitle(h.title)
+                .inlineTitle()
+            } else {
+                placeholder("Choose a passage to see it on its page.")
             }
-            .padding(20)
-            .navigationTitle(h.title)
-            .inlineTitle()
-        } else {
-            Text("Choose a passage to see it on its page.")
-                .foregroundStyle(Theme.secondaryText(scheme))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(look.style == nil ? Color.clear : look.content(scheme))
+    }
+
+    private func placeholder(_ text: String) -> some View {
+        Text(text).foregroundStyle(Theme.secondaryText(scheme)).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -170,17 +187,23 @@ struct PassageCard: View {
     let hit: Hit
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var model: SearchModel
+    @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("SELECTED PASSAGE").font(.caption.weight(.semibold)).tracking(1).foregroundStyle(Theme.secondaryText(scheme))
             HStack(alignment: .top, spacing: 12) {
-                Rectangle().fill(Theme.indigo).frame(width: 3).accessibilityHidden(true)
-                Text("\u{201C}\(hit.text)\u{201D}").font(Theme.quote).lineSpacing(5).textSelection(.enabled)
+                Rectangle().fill(look.accent).frame(width: 3).accessibilityHidden(true)
+                Text("\u{201C}\(hit.text)\u{201D}")
+                    .font(look.reading(19)).lineSpacing(look.leading)
+                    .foregroundStyle(look.readingText(scheme))
+                    .textSelection(.enabled)
             }
             .fixedSize(horizontal: false, vertical: true)
-            Text(MobileLibrary.citation(hit, narrative: true)).font(.subheadline.weight(.semibold))
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 10).fill(look.readingBG(scheme)))
+            Text(MobileLibrary.citation(hit, narrative: true)).font(look.ui(15, .semibold))
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { primary; secondary }
                 VStack(alignment: .leading, spacing: 8) { primary; HStack(spacing: 8) { secondary } }
@@ -189,7 +212,7 @@ struct PassageCard: View {
                 .font(.footnote).foregroundStyle(Theme.secondaryText(scheme))
         }
         .padding(.vertical, 18).padding(.horizontal, 20)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.0)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(look.card(scheme)))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.secondary.opacity(0.25)))
         .draggable(MobileLibrary.text(hit, mode: .quote))
     }
@@ -197,12 +220,13 @@ struct PassageCard: View {
     private var primary: some View {
         Button("Copy Quote and Citation") { model.show(library.copy(hit, mode: .quote)) }
             .buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: [])
+            .foregroundStyle(look.onAccent)
     }
 
     @ViewBuilder private var secondary: some View {
         Button("Citation") { model.show(library.copy(hit, mode: .citation)) }
             .buttonStyle(.bordered).keyboardShortcut(.return, modifiers: .command)
-        if !MobileLibrary.isNote(hit) {
+        if !MobileLibrary.isNote(hit) && look.citationFormat == "apa" {
             Button("Narrative") { model.show(library.copy(hit, mode: .narrative)) }
                 .buttonStyle(.bordered).keyboardShortcut(.return, modifiers: .option)
         }
@@ -216,24 +240,24 @@ struct DocumentDetail: View {
     let doc: DocRow
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var model: SearchModel
+    @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(doc.title).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                Text(doc.title).font(look.ui(20, .semibold)).fixedSize(horizontal: false, vertical: true)
                 Text([doc.byline, "\(doc.passages) passages", doc.annotations > 0 ? "\(doc.annotations) highlights" : ""]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.subheadline).foregroundStyle(Theme.secondaryText(scheme))
+                    .font(look.ui(15)).foregroundStyle(Theme.secondaryText(scheme))
                 if !doc.isNote {
-                    Text(Citation.format("apa", citekey: doc.citekey, authors: doc.authors, year: doc.year, page: nil, title: doc.title))
-                        .font(.subheadline.weight(.semibold))
+                    Text(MobileLibrary.citation(doc)).font(look.ui(15, .semibold))
                     HStack(spacing: 8) {
                         Button("Copy Citation") {
-                            Pasteboard.put(Citation.format("apa", citekey: doc.citekey, authors: doc.authors, year: doc.year, page: nil, title: doc.title))
+                            Pasteboard.put(MobileLibrary.citation(doc))
                             model.show("Citation copied")
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.borderedProminent).foregroundStyle(look.onAccent)
                         ShareLink(item: URL(fileURLWithPath: doc.path)) { Label("Open In", systemImage: "square.and.arrow.up") }
                             .buttonStyle(.bordered)
                     }
@@ -242,10 +266,14 @@ struct DocumentDetail: View {
             if doc.isNote {
                 ScrollView {
                     Text((try? String(contentsOfFile: doc.path, encoding: .utf8)) ?? "This note cannot be shown here.")
-                        .font(.body).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                        .font(look.reading(17)).lineSpacing(look.leading).foregroundStyle(look.readingText(scheme))
+                        .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                        .padding(14)
                 }
+                .background(RoundedRectangle(cornerRadius: 12).fill(look.readingBG(scheme)))
             } else if FileManager.default.fileExists(atPath: doc.path) {
                 PDFPageView(url: URL(fileURLWithPath: doc.path), pageIndex: 0, passage: nil)
+                    .readingSurface(look.effectiveSurface)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
             } else {
                 Text("This PDF is no longer in your folder.").frame(maxWidth: .infinity, maxHeight: .infinity)

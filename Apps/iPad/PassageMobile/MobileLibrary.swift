@@ -10,9 +10,22 @@ final class MobileLibrary: ObservableObject {
     @Published private(set) var folders: [Source: URL] = [:]
     @Published private(set) var docs: [DocRow] = []
     @Published private(set) var counts: (docs: Int64, chunks: Int64) = (0, 0)
-    @Published private(set) var indexing: (done: Int, total: Int)?
-    @Published private(set) var status = ""
-    @Published private(set) var problem: String?
+    /// Progress, status line and problem live in their own object: only the views that show them (the status card,
+    /// Settings, Library) observe it. When they were published here, every file read re-rendered the sidebar and
+    /// the lists, and a tap that landed during a re-render was lost (found on an iPad Air while it indexed).
+    let progress = IndexProgress()
+    var indexing: (done: Int, total: Int)? {
+        get { progress.indexing }
+        set { progress.indexing = newValue }
+    }
+    var status: String {
+        get { progress.status }
+        set { progress.status = newValue }
+    }
+    var problem: String? {
+        get { progress.problem }
+        set { progress.problem = newValue }
+    }
     /// The last update: how many files were read, left as they were, moved with their folder, or removed.
     @Published private(set) var lastStats: IndexStats?
     @Published private(set) var lastMoved = 0
@@ -116,7 +129,7 @@ final class MobileLibrary: ObservableObject {
                 let embedder = try Embedder(model: model.path)
                 let stats = try Indexer.run(store: store, embedder: embedder, pdfs: pdfs, zotero: nil, notes: notes,
                                             progress: { done, total in
-                    Task { @MainActor in self?.indexing = (done, total) }
+                    Task { @MainActor in self?.progress.indexing = (done, total) }
                 })
                 let searcher = Searcher(store: store, embedder: embedder)
                 let docs = (try? store.listDocs()) ?? []
@@ -124,7 +137,9 @@ final class MobileLibrary: ObservableObject {
                 self?.store = store; self?.searcher = searcher
                 Task { @MainActor in
                     guard let self else { return }
-                    self.docs = docs; self.counts = (c.docs, c.chunks)
+                    // assign only what changed, so an update that found nothing new re-renders nothing
+                    if self.docs != docs { self.docs = docs }
+                    if self.counts != (c.docs, c.chunks) { self.counts = (c.docs, c.chunks) }
                     self.indexing = nil; self.problem = nil
                     self.lastStats = stats; self.lastMoved = moved
                     let failed = max(0, stats.failed - skippedWord)
@@ -141,6 +156,17 @@ final class MobileLibrary: ObservableObject {
                     NSLog("Passage index: \(error)")
                 }
             }
+        }
+    }
+
+    /// Reads every document again: the index files are removed and built anew. Papers, notes and Copied are not touched.
+    func rebuild() {
+        guard indexing == nil else { return }
+        let path = indexPath
+        work.async { [weak self] in
+            self?.searcher = nil; self?.store = nil
+            for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + suffix) }
+            Task { @MainActor in self?.docs = []; self?.counts = (0, 0); self?.update() }
         }
     }
 
@@ -215,17 +241,26 @@ final class MobileLibrary: ObservableObject {
 
     static func isNote(_ h: Hit) -> Bool { h.citekey.hasPrefix("note:") }
 
+    /// The citation style chosen in Settings, Citations ("apa", "pandoc", "latex"), shared with the Mac's key.
+    nonisolated static var format: String { UserDefaults.standard.string(forKey: StyleSpec.Key.citationFormat) ?? "apa" }
+
+    /// A narrative citation exists in APA only; other styles give their one form.
     static func citation(_ h: Hit, narrative: Bool = false) -> String {
         if isNote(h) { return "your note" }
-        return Citation.format(narrative ? "apa-narrative" : "apa", citekey: h.citekey, authors: h.authors,
+        let f = format
+        return Citation.format(narrative && f == "apa" ? "apa-narrative" : f, citekey: h.citekey, authors: h.authors,
                                year: h.year, page: h.pageLabel, title: h.title)
     }
 
-    /// The same text the Mac app puts on the clipboard for each kind of copy.
+    static func citation(_ d: DocRow) -> String {
+        Citation.format(format, citekey: d.citekey, authors: d.authors, year: d.year, page: nil, title: d.title)
+    }
+
+    /// The same text the Mac app puts on the clipboard for each kind of copy (Library.clipboardText).
     static func text(_ h: Hit, mode: CopyMode) -> String {
         if isNote(h) { return h.text }
         switch mode {
-        case .quote: return Citation.quote(h.text, citation: citation(h), format: "apa")
+        case .quote: return Citation.quote(h.text, citation: citation(h), format: format)
         case .citation: return citation(h)
         case .narrative: return citation(h, narrative: true)
         }
@@ -245,3 +280,10 @@ final class MobileLibrary: ObservableObject {
 }
 
 enum SampleFolder { static let name = "Passage Sample Library" }
+
+@MainActor
+final class IndexProgress: ObservableObject {
+    @Published var indexing: (done: Int, total: Int)?
+    @Published var status = ""
+    @Published var problem: String?
+}

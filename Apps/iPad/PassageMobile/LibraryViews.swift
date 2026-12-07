@@ -50,6 +50,8 @@ struct SourceRow: View {
 struct DocumentList: View {
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var model: SearchModel
+    @EnvironmentObject var look: MobileAppearance
+    @Environment(\.colorScheme) private var scheme
     let filter: AppSection
 
     var body: some View {
@@ -65,9 +67,10 @@ struct DocumentList: View {
             }
             .buttonStyle(.plain)
             .listRowBackground(RoundedRectangle(cornerRadius: 12)
-                .fill(model.selectedDoc == d.id ? Theme.selectionLight : .clear))
+                .fill(model.selectedDoc == d.id ? look.selection(scheme) : .clear))
             .accessibilityAddTraits(model.selectedDoc == d.id ? .isSelected : [])
         }
+        .scrollContentBackground(look.style == nil ? .automatic : .hidden)
         .navigationTitle(filter.label)
     }
 
@@ -83,6 +86,7 @@ struct DocumentList: View {
 struct CopiedList: View {
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var model: SearchModel
+    @EnvironmentObject var look: MobileAppearance
 
     var body: some View {
         List(library.copied) { c in
@@ -96,45 +100,7 @@ struct CopiedList: View {
             }
         }
         .overlay { if library.copied.isEmpty { Text("What you copy appears here, so you can build a reference list later.").foregroundStyle(.secondary).padding() } }
+        .scrollContentBackground(look.style == nil ? .automatic : .hidden)
         .navigationTitle("Copied")
-    }
-}
-
-struct SettingsView: View {
-    @EnvironmentObject var library: MobileLibrary
-    @StateObject private var picking = Box<MobileLibrary.Source?>(nil)
-
-    var body: some View {
-        Form {
-            SwiftUI.Section("Library") {
-                ForEach(MobileLibrary.Source.allCases, id: \.self) { s in sourceRow(s) }
-                Button("Update Library") { library.update() }
-                if library.usingSample {
-                    Text("You are looking at the sample library. Every paper, author and number in it is made up.").font(.footnote)
-                }
-            }
-            SwiftUI.Section("Privacy") {
-                Text("Your papers, notes and the search index stay on this iPad. Passage has no account and sends nothing.")
-                    .font(.footnote)
-            }
-            SwiftUI.Section("About") { Text("Passage \(appVersion)") }
-        }
-        .navigationTitle("Settings")
-        .modifier(SourcePicker(picking: picking, library: library))
-    }
-
-    private func sourceRow(_ s: MobileLibrary.Source) -> some View {
-        let chosen: URL? = library.folders[s]
-        return HStack {
-            VStack(alignment: .leading) {
-                Text(s.label)
-                Text(chosen?.lastPathComponent ?? "Not chosen").font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button(chosen == nil ? "Choose" : "Change") { picking.value = s }
-            if chosen != nil && s != .pdfs {
-                Button("Remove", role: .destructive) { library.forget(s) }
-            }
-        }
     }
 }

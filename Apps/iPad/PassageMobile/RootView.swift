@@ -26,6 +26,7 @@ struct RootView: View {
 struct Sidebar: View {
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var model: SearchModel
+    @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -43,32 +44,40 @@ struct Sidebar: View {
             row(.settings, count: 0)
         }
         .scrollContentBackground(.hidden)
-        .background(Theme.sidebar(scheme))
+        .background {
+            ZStack {
+                look.sidebar(scheme)
+                if look.style?.pattern == true { ShelfPattern(color: (look.style!.dark ? Color.white : Color.black).opacity(0.06)) }
+            }
+            .ignoresSafeArea()
+        }
         .navigationTitle("Passage")
-        .safeAreaInset(edge: .bottom) { IndexStatus().padding(12) }
+        .safeAreaInset(edge: .bottom) { IndexStatus(progress: library.progress).padding(12) }
     }
 
     private func row(_ s: AppSection, count: Int) -> some View {
         let on = model.section == s
         return Button { model.open(s) } label: {
             HStack(spacing: 10) {
-                Image(systemName: s.symbol).frame(width: 24).foregroundStyle(on ? .white : Theme.indigo)
-                Text(s.label).fontWeight(on ? .semibold : .regular)
+                Image(systemName: s.symbol).frame(width: 24).foregroundStyle(on ? look.onAccent : look.accent)
+                Text(s.label).font(look.ui(16, on ? .semibold : .regular))
                 Spacer()
-                if count > 0 { Text("\(count)").monospacedDigit().foregroundStyle(on ? .white : .secondary) }
+                if count > 0 { Text("\(count)").font(look.ui(14)).monospacedDigit().foregroundStyle(on ? look.onAccent : .secondary) }
             }
-            .foregroundStyle(on ? .white : .primary)
+            .foregroundStyle(on ? look.onAccent : .primary)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(RoundedRectangle(cornerRadius: 10).fill(on ? Theme.indigo : .clear).padding(.horizontal, 8))
+        .listRowBackground(RoundedRectangle(cornerRadius: 10).fill(on ? look.accent : .clear).padding(.horizontal, 8))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
 struct IndexStatus: View {
     @EnvironmentObject var library: MobileLibrary
+    @ObservedObject var progress: IndexProgress
+    @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -84,8 +93,8 @@ struct IndexStatus: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.05)))
-        .background(Theme.sidebar(scheme))   // opaque, so the list does not show through when the keyboard is up
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: 12).fill(look.sidebar(scheme)))   // opaque, so the list does not show through when the keyboard is up
         .accessibilityElement(children: .combine)
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 struct PassageMobileApp: App {
     @StateObject private var library = MobileLibrary()
     @StateObject private var model = SearchModel()
+    @StateObject private var look = MobileAppearance.shared
 
     var body: some Scene {
         WindowGroup {
@@ -12,7 +13,9 @@ struct PassageMobileApp: App {
             }
             .environmentObject(library)
             .environmentObject(model)
-            .tint(Theme.indigo)
+            .environmentObject(look)
+            .tint(look.accent)
+            .preferredColorScheme(look.colorScheme)
             .onAppear { if library.hasLibrary { library.update() } }
             .onOpenURL { url in
                 // passage:// links: search and open work in the alpha; add-reading arrives with the reading list (M5)
@@ -64,6 +67,8 @@ final class SearchModel: ObservableObject {
     @Published var selected: Int64?
     /// The document chosen in All Documents, Papers or Notes.
     @Published var selectedDoc: Int64?
+    /// The page shown in the detail column when Settings is open.
+    @Published var settingsPage: SettingsPageID = .appearance
     /// Which column a compact window (Slide Over, narrow Split View) shows.
     @Published var compactColumn: NavigationSplitViewColumn = .content
     @Published var toast: String?
@@ -84,6 +89,7 @@ final class SearchModel: ObservableObject {
     func open(_ s: AppSection) {
         section = s
         selectedDoc = nil
+        if s == .settings { compactColumn = .content; settingsPage = .appearance }
         if s == .highlights { filter = "highlights" } else if s == .search && filter == "highlights" { filter = "all" }
         compactColumn = .content
     }

@@ -29,20 +29,11 @@ struct Palette: Identifiable, Equatable {
     static let native = Palette(id: "native", name: "macOS", group: .native, dark: false,
                                 sidebar: .clear, content: .clear, card: .clear, accent: .accentColor)
 
-    static let premium: [Palette] = [
-        Palette(id: "midnight-scholar", name: "Midnight Scholar", group: .premium, dark: true,
-                sidebar: Color(hex: 0x0E1626), content: Color(hex: 0x142035), card: Color(hex: 0x1B2943),
-                accent: Color(hex: 0xC9A45C), pattern: true),
-        Palette(id: "sage-study", name: "Sage Study", group: .premium, dark: false,
-                sidebar: Color(hex: 0xDCE5D8), content: Color(hex: 0xF1F4EE), card: Color(hex: 0xFFFFFF),
-                accent: Color(hex: 0x4F7D55), pattern: true),
-        Palette(id: "burgundy-library", name: "Burgundy Library", group: .premium, dark: true,
-                sidebar: Color(hex: 0x260C15), content: Color(hex: 0x30131E), card: Color(hex: 0x3D1A27),
-                accent: Color(hex: 0xE09AAA), pattern: true),
-        Palette(id: "ocean-ink", name: "Ocean Ink", group: .premium, dark: true,
-                sidebar: Color(hex: 0x0A1F2C), content: Color(hex: 0x0E2939), card: Color(hex: 0x143448),
-                accent: Color(hex: 0x56B9CF), pattern: true),
-    ]
+    /// The premium styles come from PassageCore (Styles.swift), so the iPad app shows the same colours.
+    static let premium: [Palette] = StyleSpec.premium.map { s in
+        Palette(id: s.id, name: s.name, group: .premium, dark: s.dark, sidebar: Color(hex: s.sidebar),
+                content: Color(hex: s.content), card: Color(hex: s.card), accent: Color(hex: s.accent), pattern: s.pattern)
+    }
 
     static let all: [Palette] = [native] + premium
 }
