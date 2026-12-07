@@ -61,13 +61,7 @@ final class Study: ObservableObject {
 
     // MARK: matrix filled by AI
 
-    static let system = """
-    You fill one row of a literature review matrix for a PhD student. You get numbered passages from one paper. \
-    Reply with JSON only: {"sample": "...", "method": "...", "findings": "..."}. Each value at most 35 words, \
-    taken only from the passages, ending with the passage numbers used, like [2][5]. sample: who and how many \
-    (participants, cases, documents or data set). method: design and measures. findings: main results. \
-    If a value is not in the passages, write "Not reported in the indexed text".
-    """
+    static var system: String { AIPrompts.matrix }
 
     /// Picks the passages most likely to describe sample, method and results, sends them, stores the answer.
     func fill(_ doc: DocRow) {
@@ -79,19 +73,11 @@ final class Study: ObservableObject {
         filling.insert(key); status = "Reading \(doc.title)…"
         let path = Library.shared.indexPath, client = ai.client
         DispatchQueue.global(qos: .userInitiated).async {
-            let passages = ((try? Store(path: path).passages(docID: doc.id)) ?? []).filter { $0.kind == "text" }
-            let cues = ["participant", "sample", "n =", "recruited", "respondents", "data set", "dataset", "corpus",
-                        "method", "design", "procedure", "measure", "we used", "experiment",
-                        "result", "found", "significant", "show that", "we find", "conclude"]
-            func score(_ t: String) -> Int { let l = t.lowercased(); return cues.filter { l.contains($0) }.count }
-            var chosen = Array(passages.prefix(4))
-            for h in passages.dropFirst(4).sorted(by: { score($0.text) > score($1.text) }).prefix(10) { chosen.append(h) }
-            let block = chosen.enumerated().map { "[\($0 + 1)] (page \($1.pageLabel ?? "?")) \($1.text)" }.joined(separator: "\n\n")
+            let chosen = AIPrompts.matrixPassages((try? Store(path: path).passages(docID: doc.id)) ?? [])
             Task {
                 do {
-                    let raw = try await client.complete(system: Self.system, prompt: "Paper: \(doc.title)\n\nPassages:\n\n\(block)")
-                    let json = raw.firstIndex(of: "{").flatMap { a in raw.lastIndex(of: "}").map { String(raw[a...$0]) } } ?? ""
-                    let o = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: String] ?? [:]
+                    let raw = try await client.complete(system: Self.system, prompt: AIPrompts.matrixPrompt(title: doc.title, passages: chosen))
+                    let o = AIPrompts.parseMatrix(raw)
                     await MainActor.run {
                         var e = self.entry(key)
                         if o.isEmpty { self.status = "The answer could not be read. Try again." }

@@ -19,6 +19,7 @@ struct ResultsColumn: View {
             case .matrix: MatrixList()
             case .copied: CopiedList()
             case .drafts: DraftList()
+            case .ask: AskList()
             case .settings: SettingsCategories()
             }
         }
@@ -151,6 +152,8 @@ struct DetailColumn: View {
                 SettingsPage(page: model.settingsPage)
             } else if model.section == .matrix, let d = library.docs.first(where: { $0.id == model.selectedDoc }) {
                 MatrixDetail(doc: d)
+            } else if model.section == .ask {
+                AskDetail()
             } else if model.section == .drafts {
                 if drafts.selected != nil { DraftEditor() } else { placeholder("Choose a draft or start a new one.") }
             } else if model.section == .matrix {

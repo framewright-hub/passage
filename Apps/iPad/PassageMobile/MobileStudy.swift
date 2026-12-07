@@ -62,6 +62,14 @@ final class MobileStudy: ObservableObject {
         put(key, e); schedule(key, title: title)
     }
 
+    /// A matrix row the AI helper proposed; marked as such until the student edits it (aiFilled, spec/study.md).
+    func fillFromAI(_ key: String, _ row: [String: String]) {
+        var e = entry(key)
+        e.sample = row["sample"] ?? e.sample; e.method = row["method"] ?? e.method; e.findings = row["findings"] ?? e.findings
+        e.aiFilled = true
+        put(key, e)
+    }
+
     /// After Reminders is switched on or off: the notifications of every planned paper, made again or removed.
     func rescheduleAll(title: (String) -> String?) { for key in entries.keys { schedule(key, title: title(key)) } }
 

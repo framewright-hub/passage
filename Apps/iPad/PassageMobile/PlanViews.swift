@@ -166,6 +166,8 @@ struct MatrixList: View {
 struct MatrixDetail: View {
     let doc: DocRow
     @EnvironmentObject var study: MobileStudy
+    @EnvironmentObject var assistant: MobileAssistant
+    @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
 
@@ -174,6 +176,18 @@ struct MatrixDetail: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(doc.title).font(look.ui(20, .semibold)).fixedSize(horizontal: false, vertical: true)
                 Text(MobileLibrary.citation(doc)).font(look.ui(15)).foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    Button { assistant.fillMatrix(doc, library: library) } label: { Label("Fill with AI", systemImage: "sparkles") }
+                        .buttonStyle(.bordered)
+                        .disabled(!assistant.isOn || assistant.filling.contains(doc.citekey))
+                    if assistant.filling.contains(doc.citekey) { ProgressView() }
+                    if !assistant.isOn {
+                        Text("Turn on the AI helper in Settings.").font(.caption).foregroundStyle(.secondary)
+                    } else if study.entry(doc.citekey).aiFilled {
+                        Text("Proposed by the AI helper from the paper's passages; check it before you rely on it.").font(.caption).foregroundStyle(.orange)
+                    }
+                }
+                if !assistant.status.isEmpty && !assistant.busy { Text(assistant.status).font(.caption).foregroundStyle(.secondary) }
                 field("Sample", "Who and how many: participants, cases, documents or data set.", \.sample)
                 field("Method", "Design and measures.", \.method)
                 field("Findings", "The main results.", \.findings)
@@ -184,6 +198,7 @@ struct MatrixDetail: View {
         }
         .navigationTitle(doc.title)
         .inlineTitle()
+        .modifier(AIConsent(assistant: assistant))
     }
 
     private func field(_ title: String, _ hint: String, _ path: WritableKeyPath<StudyEntry, String>) -> some View {

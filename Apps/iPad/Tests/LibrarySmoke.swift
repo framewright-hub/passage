@@ -128,6 +128,21 @@ struct LibrarySmoke {
             && want.drafts.count == drafts.items.count && want.drafts.allSatisfy { $0.title.hasPrefix("Hand in: ") && $0.notes.hasPrefix(TaskSync.draftNote) }
             && fresh.count == want.reading.count + want.drafts.count
         print("tasks: \(want.reading.count) reading reminders of \(planned) planned, \(want.drafts.count) draft deadlines, \(want.readKeys.count) read, first \(firstItem?.title.prefix(40) ?? "-") -> \(tasksOK)")
-        exit(same == queries.count && recorded && integrations && plan && followed && draftsOK && tasksOK ? 0 : 1)
+
+        // AI helper: what would be sent and how answers are read (no network, no keys, nobody's Keychain touched).
+        let paper = again.docs.first { $0.citekey == "ortega2023confidence" }!
+        let all = await again.withStore { try $0.passages(docID: paper.id) } ?? []
+        let chosen = AIPrompts.matrixPassages(all)
+        let matrixPrompt = AIPrompts.matrixPrompt(title: paper.title, passages: chosen)
+        let row = AIPrompts.parseMatrix("Here it is: {\"sample\": \"412 witnesses [1]\", \"method\": \"field study [2]\", \"findings\": \"high confidence was accurate [3]\"} Done.")
+        let askHits = Array((await again.search("are confident witnesses usually right", filter: "all") ?? []).prefix(AIPrompts.askLimit(onDevice: false)))
+        let sources = askHits.enumerated().map { i, h in AskSource(n: i + 1, title: h.title, citation: MobileLibrary.citation(h), text: h.text, path: h.path, pageIndex: h.pageIndex) }
+        let askPrompt = AIPrompts.askPrompt(question: "Are confident witnesses usually right?", sources: sources)
+        let aiOK = !chosen.isEmpty && chosen.count <= 14 && chosen.allSatisfy { $0.kind == "text" } && matrixPrompt.contains("[1] (page ")
+            && row.count == 3 && AIPrompts.cited(in: "Yes [2], mostly [1][2].") == [2, 1]
+            && sources.count == 8 && askPrompt.hasPrefix("Passages:") && askPrompt.contains("[8] ") && askPrompt.hasSuffix("Question: Are confident witnesses usually right?")
+            && !AIProvider.available.isEmpty
+        print("ai: matrix \(chosen.count) of \(all.count) passages, \(row.count) fields read, ask \(sources.count) sources, prompt \(askPrompt.count) characters -> \(aiOK)")
+        exit(same == queries.count && recorded && integrations && plan && followed && draftsOK && tasksOK && aiOK ? 0 : 1)
     }
 }

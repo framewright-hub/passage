@@ -46,6 +46,7 @@ final class MobileLibrary: ObservableObject {
     let study: MobileStudy
     let drafts: MobileDrafts
     let tasks: MobileTasks
+    let assistant = MobileAssistant()
     private let work = DispatchQueue(label: "passage.library", qos: .userInitiated)
     // The store, embedder and searcher are only touched on `work`.
     nonisolated(unsafe) private var store: Store?

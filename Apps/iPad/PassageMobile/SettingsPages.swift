@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 /// Settings on the iPad: the categories in the middle column, the chosen page in the detail column,
 /// with the same choices as the Mac's Settings where the iPad can offer them.
 enum SettingsPageID: String, CaseIterable, Identifiable {
-    case appearance, citations, library, reminders, privacy, about
+    case appearance, citations, library, reminders, ai, privacy, about
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -12,6 +12,7 @@ enum SettingsPageID: String, CaseIterable, Identifiable {
         case .citations: return "Citations"
         case .library: return "Library"
         case .reminders: return "Reminders and Calendar"
+        case .ai: return "AI Helper"
         case .privacy: return "Privacy"
         case .about: return "About"
         }
@@ -22,6 +23,7 @@ enum SettingsPageID: String, CaseIterable, Identifiable {
         case .citations: return "APA 7, Pandoc or LaTeX"
         case .library: return "Folders, index, update"
         case .reminders: return "Due dates and deadlines next to your other plans"
+        case .ai: return "Apple Intelligence or your own API key"
         case .privacy: return "What stays on this iPad"
         case .about: return "Version and licence"
         }
@@ -32,6 +34,7 @@ enum SettingsPageID: String, CaseIterable, Identifiable {
         case .citations: return "text.quote"
         case .library: return "books.vertical"
         case .reminders: return "checklist"
+        case .ai: return "sparkles"
         case .privacy: return "lock"
         case .about: return "info.circle"
         }
@@ -77,6 +80,7 @@ struct SettingsPage: View {
         case .citations: CitationsPage()
         case .library: LibraryPage(progress: library.progress)
         case .reminders: RemindersPage()
+        case .ai: AIHelperPage()
         case .privacy: PrivacyPage()
         case .about: AboutPage()
         }
@@ -480,7 +484,7 @@ struct PrivacyPage: View {
                     ChoiceCard(icon: "person.crop.circle.badge.xmark", title: "No account",
                                subtitle: "Passage has no account, no analytics and no tracking.", selected: false) {}
                     ChoiceCard(icon: "wifi.slash", title: "Nothing sent",
-                               subtitle: "This version of Passage for iPad makes no network requests. With Reminders or Calendar switched on, iPadOS syncs what Passage adds there as it syncs your other reminders.", selected: false) {}
+                               subtitle: "Passage makes no network requests of its own unless you turn on the AI helper with an API key; then your question and the matching passages go to the provider you chose, after you allow it. With Reminders or Calendar on, iPadOS syncs what Passage adds there.", selected: false) {}
                 }
                 .allowsHitTesting(false)
             } header: { Text("Privacy") }
@@ -499,7 +503,7 @@ struct AboutPage: View {
                 Link("Source code on GitHub", destination: URL(string: "https://github.com/framewright-hub/passage")!)
             } header: { Text("Passage: Find and Cite") }
             SettingsGroup {
-                Text("The iPad version is an early version. On the Mac Passage also has Zotero, Word notes and Word export, the visual draft editor and the AI helper; they come to the iPad step by step.")
+                Text("The iPad version is an early version. On the Mac Passage also has Zotero, Word notes and Word export, the visual draft editor, organizing folders with AI and AI through a ChatGPT or Claude plan; some come to the iPad step by step.")
                     .font(.footnote)
             } header: { Text("This version") }
         }

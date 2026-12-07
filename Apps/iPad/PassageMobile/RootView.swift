@@ -42,6 +42,7 @@ struct Sidebar: View {
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var study: MobileStudy
     @EnvironmentObject var drafts: MobileDrafts
+    @EnvironmentObject var assistant: MobileAssistant
     @EnvironmentObject var model: SearchModel
     @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
@@ -65,6 +66,7 @@ struct Sidebar: View {
             }
             SwiftUI.Section("Write") {
                 row(.drafts, count: drafts.items.count)
+                row(.ask, count: assistant.history.count)
             }
             row(.settings, count: 0)
         }

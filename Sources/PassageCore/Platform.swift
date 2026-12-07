@@ -32,6 +32,8 @@ enum Platform {
     /// Bookmarks to folders the user chose: security scoped on macOS (needed in the App Sandbox).
     static let bookmarkCreation: URL.BookmarkCreationOptions = .withSecurityScope
     static let bookmarkResolution: URL.BookmarkResolutionOptions = .withSecurityScope
+    /// The device in plain words, for messages that say where something runs.
+    static let deviceName = "Mac"
 }
 #else
 import UIKit
@@ -59,5 +61,6 @@ enum Platform {
     /// On iPadOS a bookmark to a folder from the document picker carries its access without an option.
     static let bookmarkCreation: URL.BookmarkCreationOptions = []
     static let bookmarkResolution: URL.BookmarkResolutionOptions = []
+    static let deviceName = "iPad"
 }
 #endif

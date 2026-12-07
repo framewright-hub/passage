@@ -12,6 +12,7 @@ What keeps the apps in step is this folder: the formats they share and a set of 
 | [study.md](study.md) | `study.json`: reading list and literature matrix |
 | [drafts.md](drafts.md) | Drafts: files, paper details, citations, the hand-in check, export |
 | [reminders.md](reminders.md) | Reading due dates and draft deadlines in Reminders and Calendar |
+| [ai.md](ai.md) | The AI helper: what is sent, to whom, with what permission, and how answers are read |
 | [tokens.json](tokens.json) | Brand colours and reading surfaces |
 | [golden/queries.txt](golden/queries.txt) | 20 searches in a student's own words |
 | [golden/expected.json](golden/expected.json) | What the macOS build returns for them on the sample library, plus `check` findings and the BibTeX export |

@@ -17,6 +17,7 @@ struct PassageMobileApp: App {
             .environmentObject(library.study)
             .environmentObject(library.drafts)
             .environmentObject(library.tasks)
+            .environmentObject(library.assistant)
             .tint(look.accent)
             .preferredColorScheme(look.colorScheme)
             .onAppear { if library.hasLibrary { library.update() } }
@@ -29,7 +30,7 @@ struct PassageMobileApp: App {
 }
 
 enum AppSection: String, Hashable, CaseIterable, Identifiable {
-    case dashboard, search, all, papers, notes, reading, matrix, highlights, copied, drafts, settings
+    case dashboard, search, all, papers, notes, reading, matrix, highlights, copied, drafts, ask, settings
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -43,6 +44,7 @@ enum AppSection: String, Hashable, CaseIterable, Identifiable {
         case .highlights: return "Highlights"
         case .copied: return "Copied"
         case .drafts: return "Drafts"
+        case .ask: return "Ask Your Library"
         case .settings: return "Settings"
         }
     }
@@ -58,6 +60,7 @@ enum AppSection: String, Hashable, CaseIterable, Identifiable {
         case .highlights: return "highlighter"
         case .copied: return "doc.on.doc"
         case .drafts: return "square.and.pencil"
+        case .ask: return "bubble.left.and.text.bubble.right"
         case .settings: return "gearshape"
         }
     }
