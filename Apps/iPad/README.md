@@ -10,7 +10,8 @@ with the views in `PassageMobile/`. The design is in [DESIGN.md](DESIGN.md).
 | Library model (folders, index on the device, search, copy, Copied) | Done; runs on macOS against the golden queries (`./scripts/check-ipad.sh --run`, 20 of 20) |
 | Views: setup, sidebar, search, results, passage card, PDF page, documents, Copied, Settings | Built with Xcode 27.2 and run in the iPad (A16) simulator, iOS 27.2, portrait and landscape |
 | Flow in the simulator | Sample library indexed on the device (12 documents, 115 passages, the scanned paper read with text recognition), search, passage marked on its page, copy as on the Mac, Copied kept across launches |
-| Real iPad | Not yet tried |
+| Settings | Appearance (light or dark, the default and four premium styles, text size, reading surface, line spacing, reading font, list density, live preview), Citations (APA 7, Pandoc, LaTeX), Library (folders, counts, update, rebuild), Privacy, About. Same keys and style colours as the Mac |
+| Real iPad | Installed on an iPad Air (M3) with a personal development team; the sample library indexes on the device |
 | Word notes (.docx) | Skipped on iPad until Passage has its own reader; the status line says so |
 | Index paths | When the app's folders move (update, reinstall) or a chosen folder comes back at a new path, the index follows them instead of reading the papers again (spec/index.md, Paths). Checked by `check-ipad.sh --run` and in the simulator |
 | Reading list, matrix, dashboard, drafts, reminders, AI helper | Later milestones (M5, M6) |
