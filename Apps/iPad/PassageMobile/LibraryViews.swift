@@ -58,19 +58,19 @@ struct DocumentList: View {
         List(docs) { d in
             Button { model.choose(d) } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(d.title).font(.headline).lineLimit(2)
+                    Text(d.title).font(Theme.serif(17)).foregroundStyle(look.text(scheme)).lineLimit(2)
                     Text([d.byline, "\(d.passages) passages"].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(look.muted(scheme))
                 }
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .listRowBackground(RoundedRectangle(cornerRadius: 12)
-                .fill(model.selectedDoc == d.id ? look.selection(scheme) : .clear))
+            .deskRow(model.selectedDoc == d.id, look, scheme)
             .accessibilityAddTraits(model.selectedDoc == d.id ? .isSelected : [])
         }
-        .scrollContentBackground(look.style == nil ? .automatic : .hidden)
+        .scrollContentBackground(.hidden).background(look.content(scheme))
         .navigationTitle(filter.label)
     }
 
@@ -87,6 +87,7 @@ struct CopiedList: View {
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var model: SearchModel
     @EnvironmentObject var look: MobileAppearance
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         List(library.copied) { c in
@@ -94,13 +95,18 @@ struct CopiedList: View {
                 Pasteboard.put(c.text); model.show("Copied again")
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(c.text).lineLimit(3)
-                    Text(c.title).font(.caption).foregroundStyle(.secondary)
+                    Text(c.text).font(look.reading(16)).foregroundStyle(look.text(scheme)).lineLimit(3)
+                    Text(c.title).font(.caption).foregroundStyle(look.muted(scheme))
                 }
+                .padding(.vertical, look.rowPadding).padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .deskRow(false, look, scheme)
         }
         .overlay { if library.copied.isEmpty { Text("What you copy appears here, so you can build a reference list later.").foregroundStyle(.secondary).padding() } }
-        .scrollContentBackground(look.style == nil ? .automatic : .hidden)
+        .scrollContentBackground(.hidden).background(look.content(scheme))
         .navigationTitle("Copied")
     }
 }

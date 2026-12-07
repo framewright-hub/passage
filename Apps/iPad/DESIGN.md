@@ -42,11 +42,29 @@ From `spec/tokens.json`. Names below are the Swift names in `Theme.swift`.
 Dark mode: the sidebar and cards take the system grouped backgrounds; indigo and the highlight stay; the PDF page
 keeps white paper unless a reading surface other than Automatic is chosen (phase 2).
 
+### Study Desk, the default look (from 7 December 2026)
+
+The default look (Settings, Appearance, Passage Default) is the Study Desk from the Morrow prototype, with colours
+taken from the desktop icon. Tokens are `Desk` in `Theme.swift` and `studyDesk` in `spec/tokens.json`; every
+token has a light and a dark value. The premium styles (Midnight Scholar, Sage Study, Burgundy Library, Ocean Ink)
+keep their own colours through `MobileAppearance`.
+
+| Part | Rule |
+|---|---|
+| Canvas | Indigo grey (`canvas`), the content column and the detail column |
+| Sidebar | Paper (`sidebar`) running to the bottom of the screen: brand mark and "Passage" in serif, groups Library, Plan and Work, Settings and the index status at the foot. Chosen row: `selection` fill, `accentText` label |
+| Cards and rows | Paper (`card`) with 24 pt corners and no border; list rows are 16 pt cards with no separators; the chosen row takes `selection` |
+| Dark card | One per screen: Continue on Today, the chosen result and the evidence card in Search. Text `onDark`, quote rule and primary button in `lamp` |
+| Buttons | 48 pt minimum height, 14 pt corners, 15 pt semibold. Primary: indigo with white text; on a dark card: lamp with ink text; secondary: paper |
+| Type | Serif (New York) for screen titles, card headers, document titles, quotes and big figures; SF Pro for the rest |
+| Today | Date and greeting, sample library notice, then cards: Continue, Due soon, Reading ring, Literature matrix, Library figures, Recent copied. Three columns from 900 pt, two from 560 pt, one below |
+| Status colours | Overdue `danger`, done `ok`, both with a lighter dark-mode value so they pass on the dark canvas |
+
 ## Components
 
 | Component | Content | Behaviour |
 |---|---|---|
-| Sidebar row | SF Symbol, label, count (tabular figures) | Selected: indigo fill, white text, semibold. Alpha sections: Search, All Documents, Papers, Notes, Highlights, Copied, Settings. The rest of the Mac sidebar arrives in M5 |
+| Sidebar row | SF Symbol, label, count (tabular figures) | Selected: `selection` fill and `accentText` label (Study Desk). Sections: Today, Search; Library (All Documents, Papers, Notes, Highlights); Plan (Reading List, Literature Matrix); Work (Drafts, Ask Your Library, Copied); Settings at the foot |
 | Index status | "14 documents · 119 passages", "Index on this iPad, up to date" or "Reading 9 of 14…" with a progress bar | Bottom of the sidebar; tap opens Settings, Library |
 | Search field | Placeholder "Describe the passage in your own words" | Searches 300 ms after typing stops and on Return; the clear button empties results. Focused on launch and by ⌘F |
 | Filter chips | All, Papers, Highlights, Notes, count of results on the right | Single choice; chip on uses `selection` fill and indigo border |

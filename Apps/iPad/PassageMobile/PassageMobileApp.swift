@@ -6,6 +6,18 @@ struct PassageMobileApp: App {
     @StateObject private var model = SearchModel()
     @StateObject private var look = MobileAppearance.shared
 
+    init() {
+        #if canImport(UIKit)
+        // Study Desk: titles in the serif (New York), as the brand's Source Serif 4 is not bundled
+        func serif(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
+            let base = UIFont.systemFont(ofSize: size, weight: weight)
+            return base.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: size) } ?? base
+        }
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: serif(34, .semibold)]
+        UINavigationBar.appearance().titleTextAttributes = [.font: serif(17, .semibold)]
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -18,7 +30,7 @@ struct PassageMobileApp: App {
             .environmentObject(library.drafts)
             .environmentObject(library.tasks)
             .environmentObject(library.assistant)
-            .tint(look.accent)
+            .modifier(SchemeTint(look: look))
             .preferredColorScheme(look.colorScheme)
             .onAppear { if library.hasLibrary { library.update() } }
             .onOpenURL { url in model.handle(url, library: library) }
@@ -29,12 +41,19 @@ struct PassageMobileApp: App {
     }
 }
 
+/// The tint follows light and dark: indigo on paper, a lighter indigo at night so links and switches read.
+struct SchemeTint: ViewModifier {
+    @ObservedObject var look: MobileAppearance
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View { content.tint(look.accentText(scheme)) }
+}
+
 enum AppSection: String, Hashable, CaseIterable, Identifiable {
     case dashboard, search, all, papers, notes, reading, matrix, highlights, copied, drafts, ask, settings
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .dashboard: return "Dashboard"
+        case .dashboard: return "Today"
         case .search: return "Search"
         case .reading: return "Reading List"
         case .matrix: return "Literature Matrix"
@@ -50,7 +69,7 @@ enum AppSection: String, Hashable, CaseIterable, Identifiable {
     }
     var symbol: String {
         switch self {
-        case .dashboard: return "square.grid.2x2"
+        case .dashboard: return "sun.max"
         case .search: return "magnifyingglass"
         case .reading: return "calendar"
         case .matrix: return "tablecells"

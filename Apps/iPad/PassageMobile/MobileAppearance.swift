@@ -53,6 +53,23 @@ final class MobileAppearance: ObservableObject {
     // MARK: colours
 
     var accent: Color { style.map { Color(hex: $0.accent) } ?? Theme.indigo }
+    /// Accent for text and tint: in the Study Desk look a lighter indigo at night, so links read on the dark canvas.
+    func accentText(_ scheme: ColorScheme) -> Color { style == nil ? Desk.accentText.of(scheme) : accent }
+    /// Body text on cards and the canvas.
+    func text(_ scheme: ColorScheme) -> Color { style == nil ? Desk.text.of(scheme) : .primary }
+    func muted(_ scheme: ColorScheme) -> Color { style == nil ? Desk.muted.of(scheme) : .secondary }
+    /// The one dark card per screen and its text; a premium style uses its accent.
+    func darkCard(_ scheme: ColorScheme) -> Color {
+        guard let s = style else { return Desk.dark.of(scheme) }
+        return Color(hex: s.dark ? s.sidebar : 0x1F1F24)
+    }
+    var lamp: Color { style.map { Color(hex: $0.accent) } ?? Desk.lamp }
+    var onLamp: Color { style == nil ? Desk.onLamp : onAccent }
+    func danger(_ scheme: ColorScheme) -> Color { style == nil ? Desk.danger.of(scheme) : .red }
+    func ok(_ scheme: ColorScheme) -> Color { style == nil ? Desk.ok.of(scheme) : .green }
+    /// A second paper tone inside cards: date tiles, fields, chips.
+    func card2(_ scheme: ColorScheme) -> Color { style == nil ? Desk.card2.of(scheme) : Color.primary.opacity(0.06) }
+    func line(_ scheme: ColorScheme) -> Color { style == nil ? Desk.line.of(scheme) : Color.secondary.opacity(0.25) }
     /// Text on an accent fill: dark on the light accents of the dark styles, white otherwise.
     var onAccent: Color {
         guard let a = style?.accent else { return .white }
@@ -60,8 +77,9 @@ final class MobileAppearance: ObservableObject {
         return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5 ? Color(hex: 0x141414) : .white
     }
     func sidebar(_ scheme: ColorScheme) -> Color { style.map { Color(hex: $0.sidebar) } ?? Theme.sidebar(scheme) }
-    func content(_ scheme: ColorScheme) -> Color { style.map { Color(hex: $0.content) } ?? Color(uiOrSystemBackground) }
-    func card(_ scheme: ColorScheme) -> Color { style.map { Color(hex: $0.card) } ?? Color.primary.opacity(scheme == .dark ? 0.08 : 0.03) }
+    /// The canvas behind the cards: the indigo mist of the Study Desk, or the style's content colour.
+    func content(_ scheme: ColorScheme) -> Color { style.map { Color(hex: $0.content) } ?? Desk.canvas.of(scheme) }
+    func card(_ scheme: ColorScheme) -> Color { style.map { Color(hex: $0.card) } ?? Desk.card.of(scheme) }
     func selection(_ scheme: ColorScheme) -> Color { style == nil ? Theme.selection(scheme) : accent.opacity(0.22) }
 
     /// The reading surface in use: automatic follows the style (sepia on dark styles, paper on light ones) or the system.
@@ -91,12 +109,6 @@ final class MobileAppearance: ObservableObject {
     var leading: CGFloat { lineSpacing == "compact" ? 1.5 : lineSpacing == "airy" ? 8 : 4.5 }
     var rowPadding: CGFloat { compact ? 2 : 6 }
 }
-
-#if os(iOS)
-private let uiOrSystemBackground = UIColor.systemBackground
-#else
-private let uiOrSystemBackground = NSColor.textBackgroundColor
-#endif
 
 /// A faint drawing of book shelves for the sidebar of a premium style, as on the Mac.
 struct ShelfPattern: View {

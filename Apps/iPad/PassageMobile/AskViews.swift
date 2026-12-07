@@ -38,7 +38,7 @@ struct AskList: View {
                         Text("With \(assistant.provider.label)").font(.caption).foregroundStyle(.secondary)
                         Spacer()
                         if assistant.busy { ProgressView() }
-                        Button("Ask", action: send).buttonStyle(.borderedProminent)
+                        Button("Ask", action: send).buttonStyle(DeskButtonStyle(fill: look.accent, text: look.onAccent))
                             .disabled(assistant.busy || question.value.trimmingCharacters(in: .whitespaces).count < 3)
                     }
                     if !assistant.status.isEmpty {
@@ -64,7 +64,7 @@ struct AskList: View {
             }
         }
         .listStyle(.insetGrouped)
-        .scrollContentBackground(look.style == nil ? .automatic : .hidden)
+        .scrollContentBackground(.hidden).background(look.content(scheme))
         .navigationTitle("Ask Your Library")
         .modifier(AIConsent(assistant: assistant))
         .alert("Delete this answer?", isPresented: Binding(get: { deleting.value != nil }, set: { if !$0 { deleting.value = nil } })) {
@@ -92,7 +92,7 @@ struct AskList: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(assistant.selected == r.id ? look.selection(scheme) : look.card(scheme))
+        .deskRow(assistant.selected == r.id, look, scheme)
         .swipeActions { Button("Delete", role: .destructive) { deleting.value = r }.tint(.red) }
         .contextMenu { Button("Delete\u{2026}", role: .destructive) { deleting.value = r } }
     }
@@ -117,7 +117,7 @@ struct AskDetail: View {
                         .textSelection(.enabled)
                         .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(look.readingBG(scheme)))
+                        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(look.readingBG(scheme)))
                     let cited = AIPrompts.cited(in: r.answer)
                     Text("Sources").font(.headline)
                     ForEach(r.sources, id: \.n) { s in
@@ -134,7 +134,7 @@ struct AskDetail: View {
                             }
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(look.card(scheme)))
+                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(look.card(scheme)))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -150,7 +150,7 @@ struct AskDetail: View {
             .sheet(item: $open.value) { item in AskSourceSheet(source: item.source) { open.value = nil } }
         } else {
             Text(assistant.isOn ? "Ask a question, or choose an earlier one." : "The AI helper is off.")
-                .foregroundStyle(Theme.secondaryText(scheme)).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .foregroundStyle(look.muted(scheme)).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
@@ -168,7 +168,7 @@ struct AskSourceSheet: View {
                 if FileManager.default.fileExists(atPath: source.path), source.path.lowercased().hasSuffix(".pdf") {
                     PDFPageView(url: URL(fileURLWithPath: source.path), pageIndex: source.pageIndex, passage: source.text)
                         .readingSurface(look.effectiveSurface)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 } else {
                     ScrollView { Text(source.text).font(look.reading(17)).textSelection(.enabled) }
                 }

@@ -23,40 +23,44 @@ struct ResultsColumn: View {
             case .settings: SettingsCategories()
             }
         }
-        .background(look.style == nil ? Color.clear : look.content(scheme))
+        .background(look.content(scheme))
     }
 
     private var searchList: some View {
         VStack(spacing: 12) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(look.accent).accessibilityHidden(true)
+                Image(systemName: "magnifyingglass").foregroundStyle(look.accentText(scheme)).accessibilityHidden(true)
                 TextField("Describe the passage in your own words", text: $model.query)
+                    .foregroundStyle(look.text(scheme))
                     .focused($focused)
                     .submitLabel(.search)
                     .onSubmit { Task { await model.run(on: library) } }
                 if !model.query.isEmpty {
-                    Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(look.muted(scheme)) }
                         .buttonStyle(.plain).accessibilityLabel("Clear search")
                 }
             }
-            .padding(.horizontal, 14).frame(minHeight: 46)
-            .background(RoundedRectangle(cornerRadius: 12).fill(look.card(scheme)))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(look.accent, lineWidth: 2))
+            .padding(.horizontal, 16).frame(minHeight: 50)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(look.card(scheme)))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(focused ? look.accentText(scheme) : look.line(scheme), lineWidth: focused ? 2 : 1))
 
             HStack(spacing: 6) {
                 ForEach([("all", "All"), ("papers", "Papers"), ("highlights", "Highlights"), ("notes", "Notes")], id: \.0) { key, label in
+                    let on = model.filter == key
                     Button(label) { model.filter = key }
-                        .font(.subheadline.weight(model.filter == key ? .semibold : .regular))
+                        .font(look.ui(14, on ? .semibold : .regular))
+                        .foregroundStyle(on ? look.card(scheme) : look.text(scheme))
                         .lineLimit(1).fixedSize()
-                        .padding(.horizontal, 12).frame(minHeight: 44)
-                        .background(Capsule().fill(model.filter == key ? look.selection(scheme) : .clear))
-                        .overlay(Capsule().strokeBorder(model.filter == key ? look.accent : Color.secondary.opacity(0.4)))
+                        .padding(.horizontal, 14).frame(minHeight: 44)
+                        .background(Capsule().fill(on ? look.text(scheme) : look.card(scheme)))
+                        .contentShape(Capsule())
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(model.filter == key ? .isSelected : [])
+                        .accessibilityAddTraits(on ? .isSelected : [])
                 }
                 Spacer(minLength: 0)
                 if model.searched {
-                    Text("\(model.results.count)").font(.footnote).monospacedDigit().foregroundStyle(Theme.secondaryText(scheme))
+                    Text("\(model.results.count)").font(look.ui(13)).monospacedDigit().foregroundStyle(look.muted(scheme))
                         .accessibilityLabel("\(model.results.count) results")
                 }
             }
@@ -65,11 +69,15 @@ struct ResultsColumn: View {
                 emptyState.frame(maxHeight: .infinity, alignment: .top)
             } else {
                 List(model.results, id: \.chunkID) { h in
-                    Button { model.choose(h) } label: { ResultRow(hit: h).contentShape(Rectangle()) }
+                    let on = model.selected == h.chunkID
+                    Button { model.choose(h) } label: { ResultRow(hit: h, selected: on).contentShape(Rectangle()) }
                         .buttonStyle(.plain)
-                        .listRowBackground(RoundedRectangle(cornerRadius: 12)
-                            .fill(model.selected == h.chunkID ? look.selection(scheme) : .clear))
-                        .accessibilityAddTraits(model.selected == h.chunkID ? .isSelected : [])
+                        // the chosen result is the one dark card of the column, the others are paper
+                        .listRowBackground(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(on ? look.darkCard(scheme) : look.card(scheme)).padding(.vertical, 4))
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .accessibilityAddTraits(on ? .isSelected : [])
                         .contextMenu { CopyMenu(hit: h) }
                 }
                 .listStyle(.plain)
@@ -91,9 +99,13 @@ struct ResultsColumn: View {
     @ViewBuilder private var emptyState: some View {
         if model.searched {
             Text("Nothing found for this. Try other words, or check that the paper is in your folder.")
-                .foregroundStyle(Theme.secondaryText(scheme)).padding(.top, 24)
+                .foregroundStyle(look.muted(scheme)).padding(.top, 24)
         } else if library.usingSample {
-            Button("Try: are confident witnesses usually right") { model.query = "are confident witnesses usually right" }
+            Button("Try: are confident witnesses usually right") {
+                model.query = "are confident witnesses usually right"
+                Task { await model.run(on: library) }
+            }
+                .foregroundStyle(look.accentText(scheme))
                 .padding(.top, 24)
         }
     }
@@ -101,21 +113,24 @@ struct ResultsColumn: View {
 
 struct ResultRow: View {
     let hit: Hit
+    var selected = false
     @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let ink = selected ? Desk.onDark : look.text(scheme), soft = selected ? Desk.onDark2 : look.muted(scheme)
         VStack(alignment: .leading, spacing: look.compact ? 3 : 6) {
-            Text(hit.title).font(look.ui(14, .semibold)).lineLimit(1)
-            Text(hit.text).font(look.ui(15)).lineLimit(look.compact ? 3 : 4)
+            Text(hit.title).font(look.ui(13, .semibold)).foregroundStyle(soft).lineLimit(1)
+            Text(hit.text).font(look.reading(16)).foregroundStyle(ink).lineLimit(look.compact ? 3 : 4)
             HStack(spacing: 6) {
-                Text(MobileLibrary.citation(hit)).font(look.ui(12))
-                    .padding(.horizontal, 8).padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.4)))
-                Text(kindLabel).font(look.ui(12)).foregroundStyle(Theme.secondaryText(scheme))
+                Text(MobileLibrary.citation(hit)).font(look.ui(12, .semibold))
+                    .foregroundStyle(selected ? look.onLamp : look.text(scheme))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Capsule().fill(selected ? look.lamp : look.card2(scheme)))
+                Text(kindLabel).font(look.ui(12)).foregroundStyle(soft)
             }
         }
-        .padding(.vertical, look.rowPadding)
+        .padding(.vertical, look.rowPadding + 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(MobileLibrary.citation(hit)). \(hit.text)")
     }
@@ -172,7 +187,7 @@ struct DetailColumn: View {
                     } else if FileManager.default.fileExists(atPath: h.path) {
                         PDFPageView(url: URL(fileURLWithPath: h.path), pageIndex: h.pageIndex, passage: h.text)
                             .readingSurface(look.effectiveSurface)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                             .accessibilityLabel("Page \(h.pageLabel ?? "") of \(h.title)")
                     } else {
                         VStack(spacing: 10) {
@@ -189,11 +204,11 @@ struct DetailColumn: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(look.style == nil ? Color.clear : look.content(scheme))
+        .background(look.content(scheme))
     }
 
     private func placeholder(_ text: String) -> some View {
-        Text(text).foregroundStyle(Theme.secondaryText(scheme)).frame(maxWidth: .infinity, maxHeight: .infinity)
+        Text(text).font(look.ui(16)).foregroundStyle(look.muted(scheme)).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -205,51 +220,62 @@ struct PassageCard: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("SELECTED PASSAGE").font(.caption.weight(.semibold)).tracking(1).foregroundStyle(Theme.secondaryText(scheme))
-            HStack(alignment: .top, spacing: 12) {
-                Rectangle().fill(look.accent).frame(width: 3).accessibilityHidden(true)
+        // The evidence card: the one dark card of the detail column, the quote on it, the highlighter button to copy.
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Selected passage").font(look.ui(13, .semibold)).foregroundStyle(Desk.onDark2)
+            HStack(alignment: .top, spacing: 14) {
+                Capsule().fill(look.lamp).frame(width: 4).accessibilityHidden(true)
                 Text("\u{201C}\(hit.text)\u{201D}")
-                    .font(look.reading(19)).lineSpacing(look.leading)
-                    .foregroundStyle(look.readingText(scheme))
+                    .font(look.reading(20)).lineSpacing(look.leading)
+                    .foregroundStyle(Desk.onDark)
                     .textSelection(.enabled)
             }
             .fixedSize(horizontal: false, vertical: true)
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 10).fill(look.readingBG(scheme)))
-            Text(MobileLibrary.citation(hit, narrative: true)).font(look.ui(15, .semibold))
+            Text(MobileLibrary.citation(hit, narrative: true)).font(look.ui(15, .semibold)).foregroundStyle(Desk.onDark)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { primary; secondary }
                 VStack(alignment: .leading, spacing: 8) { primary; HStack(spacing: 8) { secondary } }
             }
             Text("Drag the quote into your paper, or press and hold a result for more formats.")
-                .font(.footnote).foregroundStyle(Theme.secondaryText(scheme))
+                .font(look.ui(13)).foregroundStyle(Desk.onDark2)
         }
-        .padding(.vertical, 18).padding(.horizontal, 20)
-        .background(RoundedRectangle(cornerRadius: 14).fill(look.card(scheme)))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.secondary.opacity(0.25)))
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(look.darkCard(scheme)))
         .draggable(MobileLibrary.text(hit, mode: .quote))
     }
 
     private var primary: some View {
-        Button("Copy Quote and Citation") { model.show(library.copy(hit, mode: .quote)) }
-            .buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: [])
-            .foregroundStyle(look.onAccent)
+        Button { model.show(library.copy(hit, mode: .quote)) } label: { Label("Copy Quote and Citation", systemImage: "quote.opening") }
+            .buttonStyle(DeskButtonStyle(fill: look.lamp, text: look.onLamp))
+            .keyboardShortcut(.return, modifiers: [])
     }
 
     @ViewBuilder private var secondary: some View {
         Button("Citation") { model.show(library.copy(hit, mode: .citation)) }
-            .buttonStyle(.bordered).keyboardShortcut(.return, modifiers: .command)
+            .buttonStyle(OnDarkButtonStyle()).keyboardShortcut(.return, modifiers: .command)
         if !MobileLibrary.isNote(hit) && look.citationFormat == "apa" {
             Button("Narrative") { model.show(library.copy(hit, mode: .narrative)) }
-                .buttonStyle(.bordered).keyboardShortcut(.return, modifiers: .option)
+                .buttonStyle(OnDarkButtonStyle()).keyboardShortcut(.return, modifiers: .option)
         }
         if let link = MobileLibrary.link(hit) {
             Button { Pasteboard.put(link); model.show("Link copied") } label: { Image(systemName: "link") }
-                .buttonStyle(.bordered).accessibilityLabel("Copy a passage link to this page")
+                .buttonStyle(OnDarkButtonStyle()).accessibilityLabel("Copy a passage link to this page")
         }
         ShareLink(item: MobileLibrary.text(hit, mode: .quote)) { Image(systemName: "square.and.arrow.up") }
-            .buttonStyle(.bordered).accessibilityLabel("Share passage")
+            .buttonStyle(OnDarkButtonStyle()).accessibilityLabel("Share passage")
+    }
+}
+
+/// A quiet button on a dark card: paper text on a faint paper fill.
+struct OnDarkButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .semibold))
+            .padding(.horizontal, 14).frame(minWidth: 48, minHeight: 48)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Desk.onDark.opacity(configuration.isPressed ? 0.22 : 0.12)))
+            .foregroundStyle(Desk.onDark)
+            .contentShape(Rectangle())
     }
 }
 
@@ -265,15 +291,15 @@ struct DocumentDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(doc.title).font(look.ui(20, .semibold)).fixedSize(horizontal: false, vertical: true)
+                Text(doc.title).font(Theme.serif(24)).foregroundStyle(look.text(scheme)).fixedSize(horizontal: false, vertical: true)
                 Text([doc.byline, "\(doc.passages) passages", doc.annotations == 1 ? "1 highlight" : doc.annotations > 1 ? "\(doc.annotations) highlights" : ""]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(look.ui(15)).foregroundStyle(Theme.secondaryText(scheme))
+                    .font(look.ui(15)).foregroundStyle(look.muted(scheme))
                 if !doc.isNote {
-                    Text(MobileLibrary.citation(doc)).font(look.ui(15, .semibold))
+                    Text(MobileLibrary.citation(doc)).font(look.ui(15, .semibold)).foregroundStyle(look.text(scheme))
                     if let entry = library.referenceEntry(doc) {
                         entry.reduce(Text("")) { $0 + ($1.1 ? Text($1.0).italic() : Text($1.0)) }
-                            .font(look.ui(14)).foregroundStyle(.secondary).textSelection(.enabled)
+                            .font(look.ui(14)).foregroundStyle(look.muted(scheme)).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     ViewThatFits(in: .horizontal) {
@@ -290,11 +316,11 @@ struct DocumentDetail: View {
                         .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                         .padding(14)
                 }
-                .background(RoundedRectangle(cornerRadius: 12).fill(look.readingBG(scheme)))
+                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(look.readingBG(scheme)))
             } else if FileManager.default.fileExists(atPath: doc.path) {
                 PDFPageView(url: URL(fileURLWithPath: doc.path), pageIndex: page.value, passage: nil)
                     .readingSurface(look.effectiveSurface)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             } else {
                 Text("This PDF is no longer in your folder.").frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -314,16 +340,16 @@ struct DocumentDetail: View {
             Pasteboard.put(MobileLibrary.citation(doc))
             model.show("Citation copied")
         }
-        .buttonStyle(.borderedProminent).foregroundStyle(look.onAccent)
+        .buttonStyle(DeskButtonStyle(fill: look.accent, text: look.onAccent))
         Button("Literature Note") {
             Task { model.show(MobileLibrary.message(await library.writeLiteratureNote(doc))) }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(DeskButtonStyle(fill: look.card(scheme), text: look.text(scheme)))
         Button { Pasteboard.put(PassageLink.open(key: doc.citekey).absoluteString); model.show("Link copied") } label: {
             Image(systemName: "link")
         }
-        .buttonStyle(.bordered).accessibilityLabel("Copy a passage link to this paper")
+        .buttonStyle(DeskButtonStyle(fill: look.card(scheme), text: look.text(scheme))).accessibilityLabel("Copy a passage link to this paper")
         ShareLink(item: URL(fileURLWithPath: doc.path)) { Image(systemName: "square.and.arrow.up") }
-            .buttonStyle(.bordered).accessibilityLabel("Open the PDF in another app")
+            .buttonStyle(DeskButtonStyle(fill: look.card(scheme), text: look.text(scheme))).accessibilityLabel("Open the PDF in another app")
     }
 }

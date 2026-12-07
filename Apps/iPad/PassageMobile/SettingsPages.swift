@@ -62,7 +62,7 @@ struct SettingsCategories: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .listRowBackground(RoundedRectangle(cornerRadius: 12).fill(on ? look.selection(scheme) : .clear))
+            .deskRow(on, look, scheme)
             .accessibilityAddTraits(on ? .isSelected : [])
         }
         .listStyle(.plain)
@@ -101,7 +101,7 @@ struct SettingsScroll<Content: View>: View {
                 .frame(maxWidth: 760, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(look.style.map { Color(hex: $0.content) } ?? Color(groupedBackground))
+        .background(look.content(scheme))
     }
 }
 
@@ -119,22 +119,14 @@ struct SettingsGroup<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            header.font(.headline).foregroundStyle(.secondary).padding(.leading, 4)
+            header.font(Theme.serif(19)).foregroundStyle(look.text(scheme)).padding(.leading, 4)
             VStack(alignment: .leading, spacing: 14) { content }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14).fill(look.style.map { Color(hex: $0.card) } ?? Color(groupedCard)))
+                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(look.card(scheme)))
         }
     }
 }
-
-#if os(iOS)
-private let groupedBackground = UIColor.systemGroupedBackground
-private let groupedCard = UIColor.secondarySystemGroupedBackground
-#else
-private let groupedBackground = NSColor.windowBackgroundColor
-private let groupedCard = NSColor.controlBackgroundColor
-#endif
 
 /// A choice shown as a card, as in the Mac's settings.
 struct ChoiceCard<Accessory: View>: View {
@@ -145,6 +137,7 @@ struct ChoiceCard<Accessory: View>: View {
     let action: () -> Void
     @ViewBuilder var accessory: () -> Accessory
     @EnvironmentObject var look: MobileAppearance
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Button(action: action) {
@@ -160,8 +153,8 @@ struct ChoiceCard<Accessory: View>: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 12).fill(selected ? look.accent.opacity(0.14) : Color.secondary.opacity(0.07)))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? look.accent : Color.secondary.opacity(0.2), lineWidth: selected ? 2 : 1))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(selected ? look.selection(scheme) : look.card2(scheme)))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(selected ? look.accentText(scheme) : .clear, lineWidth: 2))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -302,8 +295,8 @@ struct AppearancePage: View {
                 }
             }
             .padding(7)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? look.accent : Color.secondary.opacity(0.2), lineWidth: selected ? 2 : 1))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(look.card2(scheme)))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(selected ? look.accentText(scheme) : .clear, lineWidth: 2))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -323,7 +316,8 @@ struct AppearancePage: View {
                 Text(id == "automatic" ? "Automatic" : id.capitalized).font(.caption)
             }
             .padding(6)
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? look.accent : Color.secondary.opacity(0.2), lineWidth: selected ? 2 : 1))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(look.card2(scheme)))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(selected ? look.accentText(scheme) : .clear, lineWidth: 2))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -379,6 +373,8 @@ struct LibraryPage: View {
     @StateObject private var confirmRebuild = Box(false)
     @StateObject private var pickingVault = Box(false)
     @StateObject private var noteStatus = Box("")
+    @EnvironmentObject var look: MobileAppearance
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         SettingsScroll {
@@ -469,7 +465,7 @@ struct LibraryPage: View {
             Text(value).font(.title2.weight(.semibold)).monospacedDigit()
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.secondary.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(look.card2(scheme)))
         .accessibilityElement(children: .combine)
     }
 }

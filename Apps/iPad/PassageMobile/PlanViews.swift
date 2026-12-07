@@ -29,14 +29,13 @@ struct StudyCard: View {
                                displayedComponents: .date)
                         .labelsHidden()
                     Text(StudyBook.dueText(due)).font(.footnote)
-                        .foregroundStyle(StudyBook.isOverdue(e) ? Color.red : Theme.secondaryText(scheme))
+                        .foregroundStyle(StudyBook.isOverdue(e) ? Desk.danger.of(scheme) : Theme.secondaryText(scheme))
                 }
                 Spacer()
             }
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(look.card(scheme)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.secondary.opacity(0.2)))
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(look.card(scheme)))
     }
 }
 
@@ -47,7 +46,7 @@ struct DueLabel: View {
     var body: some View {
         if let due = entry.due, entry.status != "done" {
             Text(StudyBook.dueText(due)).font(.caption).monospacedDigit()
-                .foregroundStyle(StudyBook.isOverdue(entry) ? Color.red : Theme.secondaryText(scheme))
+                .foregroundStyle(StudyBook.isOverdue(entry) ? Desk.danger.of(scheme) : Theme.secondaryText(scheme))
         }
     }
 }
@@ -72,7 +71,7 @@ struct ReadingList: View {
             }
         }
         .listStyle(.insetGrouped)
-        .scrollContentBackground(look.style == nil ? .automatic : .hidden)
+        .scrollContentBackground(.hidden).background(look.content(scheme))
         .overlay { if papers.isEmpty { Text("Papers you add show up here with a status and a due date.").foregroundStyle(.secondary).padding() } }
         .navigationTitle("Reading List")
     }
@@ -102,7 +101,7 @@ struct ReadingList: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(model.selectedDoc == d.id ? look.selection(scheme) : look.card(scheme))
+        .deskRow(model.selectedDoc == d.id, look, scheme)
         .accessibilityAddTraits(model.selectedDoc == d.id ? .isSelected : [])
     }
 }
@@ -124,7 +123,7 @@ struct MatrixList: View {
             }
         }
         .listStyle(.insetGrouped)
-        .scrollContentBackground(look.style == nil ? .automatic : .hidden)
+        .scrollContentBackground(.hidden).background(look.content(scheme))
         .navigationTitle("Literature Matrix")
         .toolbar {
             ShareLink(item: csvFile(papers), preview: SharePreview("Literature matrix.csv")) {
@@ -151,7 +150,7 @@ struct MatrixList: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(model.selectedDoc == d.id ? look.selection(scheme) : look.card(scheme))
+        .deskRow(model.selectedDoc == d.id, look, scheme)
     }
 
     private func csvFile(_ papers: [DocRow]) -> URL {
@@ -211,16 +210,16 @@ struct MatrixDetail: View {
                 .frame(minHeight: 80)
                 .scrollContentBackground(.hidden)
                 .padding(8)
-                .background(RoundedRectangle(cornerRadius: 10).fill(look.readingBG(scheme)))
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(look.readingBG(scheme)))
                 .foregroundStyle(look.readingText(scheme))
                 .accessibilityLabel(title)
         }
     }
 }
 
-/// The Dashboard: what is in the library, what is due, how far the matrix is, the drafts and what was copied last.
-/// It has the whole width next to the sidebar; on a wide screen the cards stand in two columns, each as tall as its
-/// content, and in one column when the window is narrow (Split View).
+/// Today, the Study Desk dashboard: the draft to go back to, what is due, how far the reading is, the matrix, the
+/// library and what was copied last. Real data only; every card opens its section. Three columns on a full screen
+/// iPad, two in a wide Split View, one when the window is narrow. Columns end together.
 struct DashboardColumn: View {
     @EnvironmentObject var library: MobileLibrary
     @EnvironmentObject var study: MobileStudy
@@ -233,165 +232,310 @@ struct DashboardColumn: View {
     private var papers: [DocRow] { library.docs.filter { !$0.isNote } }
     private func count(_ status: String) -> Int { papers.filter { study.entry($0.citekey).status == status }.count }
 
+    private var greeting: String {
+        let h = Calendar.current.component(.hour, from: Date())
+        return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
+    }
+
     var body: some View {
-        let reading = count("reading"), toRead = count("toRead")
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(Date().formatted(date: .complete, time: .omitted)).font(.subheadline).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                        .font(look.ui(14, .semibold)).foregroundStyle(look.muted(scheme))
+                    Text(greeting).font(Theme.serif(34)).foregroundStyle(look.text(scheme))
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .padding(.bottom, 4)
 
                 if library.usingSample {
-                    card {
-                        Label("You are looking at the sample library", systemImage: "graduationcap").font(.headline)
-                        Text("Every paper, author and number here is made up. Try a search in your own words, open a paper on its page, or give a paper a due date.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "graduationcap").font(.title3).foregroundStyle(look.accentText(scheme))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("You are looking at the sample library").font(look.ui(15, .semibold))
+                            Text("Every paper, author and number here is made up. Try a search in your own words, open a paper on its page, or give a paper a due date.")
+                                .font(look.ui(13)).foregroundStyle(look.muted(scheme))
+                        }
                     }
+                    .foregroundStyle(look.text(scheme))
+                    .deskCard(look.card(scheme), padding: 16)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
 
-                // four tiles in a row on a full width Dashboard, two in a narrow window
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
-                    tile("doc.text", "Papers", "\(papers.count)", "\(library.counts.chunks) passages") { model.open(.papers) }
-                    tile("note.text", "Notes", "\(library.docs.count - papers.count)", "searched with your papers") { model.open(.notes) }
-                    tile("highlighter", "Highlights", "\(library.docs.reduce(0) { $0 + $1.annotations })", "from your PDFs") { model.open(.highlights) }
-                    tile("calendar", "To read", "\(toRead + reading)", study.overdueCount > 0 ? "\(study.overdueCount) overdue" : "on the reading list",
-                         alert: study.overdueCount > 0) { model.open(.reading) }
-                }
-
-                if width.value >= 760 {
-                    HStack(alignment: .top, spacing: 14) {
-                        VStack(spacing: 14) { readingCard; draftsCard }
-                        VStack(spacing: 14) { matrixCard; copiedCard }
-                    }
-                } else {
-                    VStack(spacing: 14) { readingCard; matrixCard; draftsCard; copiedCard }
-                }
+                columns
             }
             .padding(24)
-            .frame(maxWidth: 1200, alignment: .leading)
+            .frame(maxWidth: 1240, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(GeometryReader { g in
                 Color.clear.onAppear { width.value = g.size.width }.onChange(of: g.size.width) { _, w in width.value = w }
             })
         }
-        .navigationTitle("Dashboard")
+        .background(look.content(scheme))
+        .navigationTitle("Today")
+        .inlineTitle()
+    }
+
+    @ViewBuilder private var columns: some View {
+        if width.value >= 900 {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(spacing: 16) { continueCard; dueCard }
+                VStack(spacing: 16) { readingCard; matrixCard }
+                VStack(spacing: 16) { libraryCard; copiedCard }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else if width.value >= 560 {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(spacing: 16) { continueCard; dueCard; matrixCard }
+                VStack(spacing: 16) { readingCard; libraryCard; copiedCard }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(spacing: 16) { continueCard; dueCard; readingCard; matrixCard; libraryCard; copiedCard }
+        }
+    }
+
+    // MARK: cards
+
+    /// The one dark card: the draft with the nearest deadline, or the newest one.
+    private var continueCard: some View {
+        let texts = drafts.items.map { d in (d, (try? String(contentsOf: d.url, encoding: .utf8)) ?? "") }
+        let pick = texts.min { a, b in
+            (DraftText.deadline(a.1) ?? .distantFuture) < (DraftText.deadline(b.1) ?? .distantFuture)
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Continue").font(look.ui(13, .semibold)).foregroundStyle(Desk.onDark2)
+            if let (d, text) = pick {
+                let words = DraftText.wordCount(text), goal = DraftText.target(text)
+                Text(d.title).font(Theme.serif(24)).foregroundStyle(Desk.onDark).lineLimit(2)
+                HStack(spacing: 14) {
+                    Text(goal.map { "\(words.formatted()) of \($0.formatted()) words" } ?? "\(words.formatted()) words")
+                    if let days = DraftText.daysLeft(DraftText.deadline(text)) { Text(DraftText.dueText(days)) }
+                }
+                .font(look.ui(14)).monospacedDigit().foregroundStyle(Desk.onDark2)
+                if let goal, goal > 0 {
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Desk.onDark.opacity(0.18))
+                            Capsule().fill(look.lamp).frame(width: g.size.width * min(1, CGFloat(words) / CGFloat(goal)))
+                        }
+                    }
+                    .frame(height: 6)
+                    .accessibilityHidden(true)
+                }
+                Spacer(minLength: 4)
+                Button { model.open(.drafts); drafts.selected = d.url; model.compactColumn = .detail } label: {
+                    Label("Resume writing", systemImage: "pencil.line")
+                }
+                .buttonStyle(DeskButtonStyle(fill: look.lamp, text: look.onLamp))
+            } else {
+                Text("Start your paper").font(Theme.serif(24)).foregroundStyle(Desk.onDark)
+                Text("Write with citations from your library and check the draft before you hand it in.")
+                    .font(look.ui(14)).foregroundStyle(Desk.onDark2)
+                Spacer(minLength: 4)
+                Button { model.open(.drafts) } label: { Label("New draft", systemImage: "square.and.pencil") }
+                    .buttonStyle(DeskButtonStyle(fill: look.lamp, text: look.onLamp))
+            }
+        }
+        .deskCard(look.darkCard(scheme), padding: 20)
+    }
+
+    private var dueCard: some View {
+        let due = papers.filter { let e = study.entry($0.citekey); return e.due != nil && e.status != "done" }
+            .sorted { (study.entry($0.citekey).due ?? .distantFuture) < (study.entry($1.citekey).due ?? .distantFuture) }
+        return VStack(alignment: .leading, spacing: 10) {
+            header("Due soon", "Reading list") { model.open(.reading) }
+            if due.isEmpty {
+                Text(papers.isEmpty ? "Papers you add show up here with a due date."
+                                    : "Nothing is due. Open a paper and give it a due date.")
+                    .font(look.ui(14)).foregroundStyle(look.muted(scheme))
+            }
+            ForEach(due.prefix(4)) { d in
+                let e = study.entry(d.citekey)
+                // Today has no detail column: the paper opens in the Reading List
+                Button { model.open(.reading); model.choose(d) } label: {
+                    HStack(spacing: 12) {
+                        if let date = e.due { DateTile(date: date, late: StudyBook.isOverdue(e)) }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(d.title).font(look.ui(15, .semibold)).foregroundStyle(look.text(scheme)).lineLimit(1)
+                            Text([d.byline, e.due.map { StudyBook.dueText($0) } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(look.ui(13)).lineLimit(1)
+                                .foregroundStyle(StudyBook.isOverdue(e) ? look.danger(scheme) : look.muted(scheme))
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .deskCard(look.card(scheme))
     }
 
     private var readingCard: some View {
-        let done = count("done"), reading = count("reading"), toRead = count("toRead")
-        let due = papers.filter { let e = study.entry($0.citekey); return e.due != nil && e.status != "done" }
-            .sorted { (study.entry($0.citekey).due ?? .distantFuture) < (study.entry($1.citekey).due ?? .distantFuture) }
-        return card {
-            HStack { Text("Reading").font(.headline); Spacer(); Button("Reading list") { model.open(.reading) }.font(.subheadline) }
-            if papers.isEmpty {
-                Text("Papers you add show up here with a status and a due date.").font(.footnote).foregroundStyle(.secondary)
-            } else {
-                ProgressBar(parts: [(done, look.accent), (reading, look.accent.opacity(0.6)), (toRead, look.accent.opacity(0.3))], total: papers.count)
-                Text("\(done) done · \(reading) reading · \(toRead) to read · \(papers.count - done - reading - toRead) not planned")
-                    .font(.caption).foregroundStyle(.secondary)
-                if due.isEmpty {
-                    Text("Nothing is due. Open a paper and give it a due date.").font(.footnote).foregroundStyle(.secondary)
-                }
-                ForEach(due.prefix(5)) { d in
-                    // the Dashboard has no detail column: the paper opens in the Reading List
-                    Button { model.open(.reading); model.choose(d) } label: {
-                        HStack(alignment: .firstTextBaseline) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(d.title).font(look.ui(14, .semibold)).lineLimit(1)
-                                Text(d.byline).font(look.ui(12)).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            DueLabel(entry: study.entry(d.citekey))
+        let parts = [count("done"), count("reading"), count("toRead")]
+        let none = max(0, papers.count - parts.reduce(0, +))
+        let all = parts + [none]
+        let names = ["Done", "Reading", "To read", "Not planned"]
+        return VStack(alignment: .leading, spacing: 12) {
+            header("Reading", "Plan") { model.open(.reading) }
+            HStack(spacing: 18) {
+                ReadingRing(values: all, colors: (0..<4).map(ringColor))
+                    .frame(width: 104, height: 104)
+                    .overlay {
+                        VStack(spacing: 0) {
+                            Text("\(parts[0])").font(Theme.serif(26)).monospacedDigit()
+                            Text("of \(papers.count) read").font(look.ui(12)).foregroundStyle(look.muted(scheme))
                         }
-                        .frame(minHeight: 44).contentShape(Rectangle())
+                        .foregroundStyle(look.text(scheme))
                     }
-                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(parts[0]) of \(papers.count) papers read")
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(0..<4, id: \.self) { i in
+                        HStack(spacing: 8) {
+                            Circle().fill(ringColor(i)).frame(width: 10, height: 10)
+                                .overlay(Circle().strokeBorder(look.line(scheme)))
+                            Text(names[i]).font(look.ui(14)).foregroundStyle(look.text(scheme)).lineLimit(1).minimumScaleFactor(0.8)
+                            Spacer(minLength: 4)
+                            Text("\(all[i])").font(look.ui(14, .semibold)).monospacedDigit().foregroundStyle(look.text(scheme))
+                        }
+                    }
                 }
             }
         }
+        .deskCard(look.card(scheme))
+    }
+
+    private func ringColor(_ i: Int) -> Color {
+        look.style == nil ? Desk.ring[i].of(scheme) : look.accent.opacity([1, 0.65, 0.35, 0.12][i])
     }
 
     private var matrixCard: some View {
         let filled = papers.filter { !study.entry($0.citekey).findings.isEmpty }.count
         let missing = papers.filter { study.entry($0.citekey).status == "done" && study.entry($0.citekey).findings.isEmpty }
-        return card {
-            HStack { Text("Literature matrix").font(.headline); Spacer(); Button("Matrix") { model.open(.matrix) }.font(.subheadline) }
-            Text("\(filled) of \(papers.count) papers have their findings written down.").font(.callout)
+        return VStack(alignment: .leading, spacing: 10) {
+            header("Literature matrix", "Matrix") { model.open(.matrix) }
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("\(filled)").font(Theme.serif(30)).monospacedDigit()
+                Text("of \(papers.count) papers have findings").font(look.ui(14)).foregroundStyle(look.muted(scheme))
+            }
+            .foregroundStyle(look.text(scheme))
+            HStack(spacing: 3) {
+                ForEach(0..<max(papers.count, 1), id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(i < filled ? look.accentText(scheme) : look.card2(scheme))
+                        .frame(height: 14)
+                }
+            }
+            .accessibilityHidden(true)
             if !missing.isEmpty {
                 Text("Read but not in the matrix: " + missing.prefix(3).map { $0.byline.isEmpty ? $0.title : $0.byline }.joined(separator: "; "))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(look.ui(13)).foregroundStyle(look.muted(scheme))
             }
         }
+        .deskCard(look.card(scheme))
     }
 
-    private var draftsCard: some View {
-        card {
-            HStack { Text("Drafts").font(.headline); Spacer(); Button("All") { model.open(.drafts) }.font(.subheadline) }
-            if drafts.items.isEmpty {
-                Text("Write a paper with citations from your library and check it before handing in.").font(.footnote).foregroundStyle(.secondary)
-            }
-            ForEach(drafts.items.prefix(3)) { d in
-                let text = (try? String(contentsOf: d.url, encoding: .utf8)) ?? ""
-                let words = DraftText.wordCount(text), goal = DraftText.target(text)
-                Button { model.open(.drafts); drafts.selected = d.url; model.compactColumn = .detail } label: {
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(d.title).font(look.ui(14, .semibold)).lineLimit(1)
-                            Text(goal.map { "\(words.formatted()) of \($0.formatted()) words" } ?? "\(words.formatted()) words")
-                                .font(look.ui(12)).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if let days = DraftText.daysLeft(DraftText.deadline(text)) {
-                            Text(DraftText.dueText(days)).font(.caption).monospacedDigit()
-                                .foregroundStyle(days < 0 ? Color.red : days <= 3 ? Color.orange : Theme.secondaryText(scheme))
-                        }
-                    }
-                    .frame(minHeight: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+    private var libraryCard: some View {
+        let notes = library.docs.count - papers.count
+        let marks = library.docs.reduce(0) { $0 + $1.annotations }
+        return VStack(alignment: .leading, spacing: 10) {
+            header("Library", "All") { model.open(.all) }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                figure("Papers", papers.count) { model.open(.papers) }
+                figure("Notes", notes) { model.open(.notes) }
+                figure("Highlights", marks) { model.open(.highlights) }
+                figure("Passages", Int(library.counts.chunks)) { model.open(.search) }
             }
         }
+        .deskCard(look.card(scheme))
     }
 
     private var copiedCard: some View {
-        card {
-            HStack { Text("Copied").font(.headline); Spacer(); Button("All") { model.open(.copied) }.font(.subheadline) }
+        VStack(alignment: .leading, spacing: 10) {
+            header("Recent copied", "All") { model.open(.copied) }
             if library.copied.isEmpty {
-                Text("Passages you copy with their citation are kept here.").font(.footnote).foregroundStyle(.secondary)
+                Text("Passages you copy with their citation are kept here.").font(look.ui(14)).foregroundStyle(look.muted(scheme))
             }
             ForEach(library.copied.prefix(3)) { c in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(c.text).font(look.ui(13)).lineLimit(2)
-                    Text(c.date.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("“\(c.text)”").font(look.reading(14)).foregroundStyle(look.text(scheme)).lineLimit(2)
+                    Text([c.title, c.date.formatted(.relative(presentation: .named))].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(look.ui(12)).foregroundStyle(look.muted(scheme)).lineLimit(1)
                 }
+                .padding(.leading, 10)
+                .overlay(alignment: .leading) { Capsule().fill(look.lamp).frame(width: 3) }
             }
+        }
+        .deskCard(look.card(scheme))
+    }
+
+    // MARK: parts
+
+    private func header(_ title: String, _ link: String, _ action: @escaping () -> Void) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(Theme.serif(19)).foregroundStyle(look.text(scheme)).accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button(link, action: action).font(look.ui(14, .semibold)).foregroundStyle(look.accentText(scheme))
+                .frame(minHeight: 44)
         }
     }
 
-    private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) { content() }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14).fill(look.card(scheme)))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.secondary.opacity(0.2)))
-    }
-
-    private func tile(_ icon: String, _ title: String, _ value: String, _ caption: String, alert: Bool = false,
-                      action: @escaping () -> Void) -> some View {
+    private func figure(_ title: String, _ value: Int, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 4) {
-                Label(title, systemImage: icon).font(.subheadline).foregroundStyle(.secondary)
-                Text(value).font(.title.weight(.semibold)).monospacedDigit()
-                Text(caption).font(.caption).foregroundStyle(alert ? Color.red : .secondary).lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(value.formatted()).font(Theme.serif(24)).monospacedDigit().foregroundStyle(look.text(scheme))
+                Text(title).font(look.ui(13)).foregroundStyle(look.muted(scheme))
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 12).fill(look.card(scheme)))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.secondary.opacity(0.2)))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(look.card2(scheme)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
     }
 }
+
+/// A small calendar leaf: the day large, the month above it.
+struct DateTile: View {
+    let date: Date
+    var late = false
+    @EnvironmentObject var look: MobileAppearance
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(date.formatted(.dateTime.month(.abbreviated))).font(look.ui(11, .semibold)).textCase(.uppercase)
+                .foregroundStyle(late ? look.danger(scheme) : look.muted(scheme))
+            Text(date.formatted(.dateTime.day())).font(Theme.serif(20)).monospacedDigit().foregroundStyle(look.text(scheme))
+        }
+        .frame(width: 48, height: 48)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(look.card2(scheme)))
+        .accessibilityHidden(true)
+    }
+}
+
+/// The reading status as a ring of parts: done, reading, to read, not planned.
+struct ReadingRing: View {
+    let values: [Int]
+    let colors: [Color]
+    var body: some View {
+        let total = max(values.reduce(0, +), 1)
+        ZStack {
+            ForEach(Array(values.enumerated()), id: \.offset) { i, v in
+                let start = CGFloat(values.prefix(i).reduce(0, +)) / CGFloat(total)
+                Circle()
+                    .trim(from: start, to: start + CGFloat(v) / CGFloat(total))
+                    .stroke(colors[i], style: StrokeStyle(lineWidth: 14, lineCap: .butt))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+        .padding(7)
+    }
+}
+
 
 /// A bar in parts (done, reading, to read) over the whole.
 struct ProgressBar: View {

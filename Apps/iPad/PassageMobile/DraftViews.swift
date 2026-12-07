@@ -21,7 +21,7 @@ struct DraftList: View {
             }
         }
         .listStyle(.insetGrouped)
-        .scrollContentBackground(look.style == nil ? .automatic : .hidden)
+        .scrollContentBackground(.hidden).background(look.content(scheme))
         .overlay {
             if drafts.items.isEmpty {
                 VStack(spacing: 12) {
@@ -29,7 +29,7 @@ struct DraftList: View {
                     Text("No drafts yet").font(.headline)
                     Text("Write a paper here with citations from your library, check it before handing in and export an APA formatted PDF.")
                         .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Button("New Draft") { open(new: true) }.buttonStyle(.borderedProminent)
+                    Button("New Draft") { open(new: true) }.buttonStyle(DeskButtonStyle(fill: look.accent, text: look.onAccent))
                 }
                 .padding(30)
             }
@@ -64,7 +64,7 @@ struct DraftList: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(drafts.selected == d.url ? look.selection(scheme) : look.card(scheme))
+        .deskRow(drafts.selected == d.url, look, scheme)
         .accessibilityAddTraits(drafts.selected == d.url ? .isSelected : [])
         .contextMenu { Button("Delete\u{2026}", role: .destructive) { deleting.value = d } }
         .swipeActions { Button("Delete", role: .destructive) { deleting.value = d }.tint(.red) }
