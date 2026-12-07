@@ -34,6 +34,7 @@ targets:
       properties:
         CFBundleDisplayName: Passage
         CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)   # the build number, raised per install (TestFlight needs it to grow)
         UISupportsDocumentBrowser: false
         LSSupportsOpeningDocumentsInPlace: true
         UIFileSharingEnabled: true             # the sample library shows in Files, On My iPad, Passage
