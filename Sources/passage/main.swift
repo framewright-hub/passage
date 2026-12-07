@@ -367,6 +367,41 @@ do {
         check("cite: cursor in plain text", DraftText.insertionPoint(in: ct, at: 2) == 2 && DraftText.insertionPoint(in: ct, at: 34) == 34)
         check("cite: brackets without a key", DraftText.insertionPoint(in: "a [note] b", at: 4) == 4)
         check("cite: bare key before a full stop", DraftText.insertionPoint(in: "As @smith2021.", at: 6) == 13)
+        // Word export written by Passage (the iPad's way): a valid package that Word readers open
+        check("docx: CRC-32 check value", ZipWriter.crc32(Data("123456789".utf8)) == 0xCBF43926)
+        let wref = RefMeta(key: "lee2020", authors: [.init(family: "Lee", given: "Ann")], year: "2020",
+                           title: "Memory & confidence", container: "Journal <of> Tests", volume: "3", pages: "1-9", source: "bibtex")
+        let wtext = "---\ntitle: Witness Memory\nauthor: A. Student\n---\n# Introduction\n\nWitnesses are **often** wrong [@lee2020, p. 4].\n\n> A long quote.\n\n- first point\n\n## Method\n\nText with *care* and a tab\there."
+        let (wdata, wproblems) = WordWriter.docx(wtext, refs: ["lee2020": wref])
+        check("docx: no problems with a known key", wproblems.isEmpty)
+        let wparts = ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/_rels/document.xml.rels", "word/document.xml", "word/styles.xml", "word/settings.xml", "word/header1.xml"]
+        check("docx: every part is well formed XML", wparts.allSatisfy { p in Zip.entry(p, in: wdata).map { XMLParser(data: $0).parse() } ?? false })
+        check("docx: opens in Word's current mode, not Compatibility Mode",
+              Zip.entry("word/settings.xml", in: wdata).flatMap { String(data: $0, encoding: .utf8) }?.contains(#"w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15""#) ?? false)
+        let wplain = WordReader.text(docx: true, archive: wdata) ?? ""
+        check("docx: Passage's own reader reads it back", ["Witness Memory", "Introduction", "(Lee, 2020, p. 4)", "References", "Memory & confidence", "Journal <of> Tests"].allSatisfy { wplain.contains($0) })
+        let wsys = try? NSAttributedString(data: wdata, options: [.documentType: NSAttributedString.DocumentType.officeOpenXML], documentAttributes: nil)
+        check("docx: the macOS Word reader opens it", wsys.map { $0.string.contains("Witnesses are often wrong") && $0.string.contains("References") } ?? false)
+        func wtrait(_ word: String, _ t: NSFontDescriptor.SymbolicTraits) -> Bool {
+            guard let a = wsys else { return false }
+            let r = (a.string as NSString).range(of: word)
+            guard r.location != NSNotFound, let f = a.attribute(.font, at: r.location, effectiveRange: nil) as? NSFont else { return false }
+            return f.fontDescriptor.symbolicTraits.contains(t)
+        }
+        check("docx: bold, italic and the bold title come through", wtrait("often", .bold) && wtrait("care", .italic) && wtrait("Witness Memory", .bold) && wtrait("Journal", .italic))
+        func wpara(_ word: String) -> NSParagraphStyle? {
+            guard let a = wsys else { return nil }
+            let r = (a.string as NSString).range(of: word)
+            return r.location == NSNotFound ? nil : a.attribute(.paragraphStyle, at: r.location, effectiveRange: nil) as? NSParagraphStyle
+        }
+        let wdoc = Zip.entry("word/document.xml", in: wdata).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        // the macOS reader only knows its own w:first-line="-720" for a hanging indent; Word reads the standard w:hanging
+        check("docx: centered heading, indented quote, hanging reference",
+              wpara("Introduction")?.alignment == .center && wpara("A long quote").map { $0.headIndent == 36 && $0.firstLineHeadIndent == 36 } == true
+              && wdoc.contains(#"<w:ind w:left="720" w:hanging="720"/>"#) && wdoc.contains(#"<w:ind w:left="0" w:firstLine="720"/>"#))
+        check("docx: title page and reference list start new pages, page number in the header",
+              wdoc.components(separatedBy: "<w:pageBreakBefore/>").count == 3 && (Zip.entry("word/header1.xml", in: wdata).flatMap { String(data: $0, encoding: .utf8) }?.contains(" PAGE ") ?? false))
+        check("docx: the same paper gives the same file", WordWriter.docx(wtext, refs: ["lee2020": wref]).data == wdata)
         // moving, never overwriting, and back
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("passage-organize-\(getpid())")
         try? FileManager.default.removeItem(at: tmp)

@@ -214,6 +214,14 @@ final class MobileDrafts: ObservableObject {
         return (try? data.write(to: url)) != nil ? url : nil
     }
 
+    /// The paper as a Word document, written by Passage (iPadOS has no Word writer): the same text and
+    /// layout as the PDF, with the page number in the header.
+    func exportWord() -> URL? {
+        saveNow()
+        let url = exportDir().appendingPathComponent(name + ".docx")
+        return (try? WordWriter.docx(text, refs: refs).data.write(to: url)) != nil ? url : nil
+    }
+
     /// main.tex and references.bib in a zip, for Overleaf (Latex.writeProject, as on the Mac).
     func exportLaTeX() -> URL? {
         saveNow()

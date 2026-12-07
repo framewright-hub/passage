@@ -27,7 +27,7 @@ struct DraftList: View {
                 VStack(spacing: 12) {
                     Image(systemName: "square.and.pencil").font(.largeTitle).foregroundStyle(look.accent)
                     Text("No drafts yet").font(.headline)
-                    Text("Write a paper here with citations from your library, check it before handing in and export an APA formatted PDF.")
+                    Text("Write a paper here with citations from your library, check it before handing in and export it as an APA formatted PDF or Word document.")
                         .font(.callout).muted().multilineTextAlignment(.center)
                     Button("New Draft") { open(new: true) }.buttonStyle(DeskButtonStyle(fill: look.accent, text: look.onAccent))
                 }
@@ -159,6 +159,7 @@ struct DraftEditor: View {
             Spacer(minLength: 0)
             Menu {
                 Button("PDF (APA 7)") { export(drafts.exportPDF()) }
+                Button("Word (.docx)") { export(drafts.exportWord()) }
                 Button("LaTeX for Overleaf (.zip)") { export(drafts.exportLaTeX()) }
                 Button("Markdown") { export(drafts.exportMarkdown()) }
             } label: { Label("Export", systemImage: "square.and.arrow.up") }

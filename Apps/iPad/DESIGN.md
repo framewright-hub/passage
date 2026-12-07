@@ -150,3 +150,6 @@ a citation not in the library as an orange chip ("not in library"). The Check pa
 label per level (square for unknown source, circle for a quote that differs, plain for an incomplete reference) so
 colour is never the only signal; tapping one moves the cursor to it. The formatting bar above the keyboard has
 Cite, Quote, Heading and List. Drafts are Markdown files in a folder the student chooses (iCloud Drive by default).
+The Export menu offers an APA formatted PDF and Word (.docx). The Word file comes from `WordWriter` in PassageCore
+(the iPad has no system Word writer): Times New Roman 12, double spacing, title page, page number top right,
+headings, block quotes and a reference list with a hanging indent, opened by Word in its current mode.

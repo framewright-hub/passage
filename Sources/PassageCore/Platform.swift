@@ -20,6 +20,9 @@ enum Platform {
         return NSFont(descriptor: d, size: f.pointSize) ?? f
     }
 
+    static func isBold(_ f: PlatformFont) -> Bool { f.fontDescriptor.symbolicTraits.contains(.bold) }
+    static func isItalic(_ f: PlatformFont) -> Bool { f.fontDescriptor.symbolicTraits.contains(.italic) }
+
     /// Runs `draw` with `ctx` as the current graphics context, so text drawing (layout managers,
     /// attributed strings) lands in it. `ctx` is already flipped to a top-left origin.
     static func drawing(in ctx: CGContext, _ draw: () -> Void) {
@@ -51,6 +54,9 @@ enum Platform {
         guard let d = f.fontDescriptor.withSymbolicTraits(f.fontDescriptor.symbolicTraits.union(traits)) else { return f }
         return UIFont(descriptor: d, size: f.pointSize)
     }
+
+    static func isBold(_ f: PlatformFont) -> Bool { f.fontDescriptor.symbolicTraits.contains(.traitBold) }
+    static func isItalic(_ f: PlatformFont) -> Bool { f.fontDescriptor.symbolicTraits.contains(.traitItalic) }
 
     static func drawing(in ctx: CGContext, _ draw: () -> Void) {
         UIGraphicsPushContext(ctx)
