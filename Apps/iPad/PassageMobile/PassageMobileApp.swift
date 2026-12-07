@@ -16,6 +16,7 @@ struct PassageMobileApp: App {
             .environmentObject(look)
             .environmentObject(library.study)
             .environmentObject(library.drafts)
+            .environmentObject(library.tasks)
             .tint(look.accent)
             .preferredColorScheme(look.colorScheme)
             .onAppear { if library.hasLibrary { library.update() } }

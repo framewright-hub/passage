@@ -79,3 +79,12 @@ consumer appears or when the check script misses a regression.
 4. [ ] Add `check-core.sh` and `golden.sh` to CI.
 5. [ ] A `.docx` reader in the core for iPadOS and Android parity.
 6. [x] `PassageLocator` (finding a passage on a PDF page) moved into the core, so the iPad marks passages as the Mac does.
+
+## Addendum, 7 December 2026: `Sources/PassageApple`
+
+Reminders and Calendar sync came to the iPad. Its EventKit code (`AppleTasks`) is the same on both Apple apps, but
+EventKit stays out of the core: the core is what the Android app reimplements against `spec/`, and `check-core.sh`
+keeps SwiftUI, Combine, EventKit and UserNotifications out of it. So Apple-only code that both apps
+share goes into `Sources/PassageApple`, compiled the same way as the core: into the Mac module
+(`sources: ["PassageCore", "PassageApple", "passage"]`) and into the iPad target. The rules of the sync stay in the
+core (`TaskSync`), with the item titles and notes, so they are tested without EventKit.

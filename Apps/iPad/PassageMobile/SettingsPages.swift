@@ -4,13 +4,14 @@ import UniformTypeIdentifiers
 /// Settings on the iPad: the categories in the middle column, the chosen page in the detail column,
 /// with the same choices as the Mac's Settings where the iPad can offer them.
 enum SettingsPageID: String, CaseIterable, Identifiable {
-    case appearance, citations, library, privacy, about
+    case appearance, citations, library, reminders, privacy, about
     var id: String { rawValue }
     var title: String {
         switch self {
         case .appearance: return "Appearance"
         case .citations: return "Citations"
         case .library: return "Library"
+        case .reminders: return "Reminders and Calendar"
         case .privacy: return "Privacy"
         case .about: return "About"
         }
@@ -20,6 +21,7 @@ enum SettingsPageID: String, CaseIterable, Identifiable {
         case .appearance: return "Light or dark, styles, text size, reading surface"
         case .citations: return "APA 7, Pandoc or LaTeX"
         case .library: return "Folders, index, update"
+        case .reminders: return "Due dates and deadlines next to your other plans"
         case .privacy: return "What stays on this iPad"
         case .about: return "Version and licence"
         }
@@ -29,6 +31,7 @@ enum SettingsPageID: String, CaseIterable, Identifiable {
         case .appearance: return "paintpalette"
         case .citations: return "text.quote"
         case .library: return "books.vertical"
+        case .reminders: return "checklist"
         case .privacy: return "lock"
         case .about: return "info.circle"
         }
@@ -73,6 +76,7 @@ struct SettingsPage: View {
         case .appearance: AppearancePage()
         case .citations: CitationsPage()
         case .library: LibraryPage(progress: library.progress)
+        case .reminders: RemindersPage()
         case .privacy: PrivacyPage()
         case .about: AboutPage()
         }
@@ -476,7 +480,7 @@ struct PrivacyPage: View {
                     ChoiceCard(icon: "person.crop.circle.badge.xmark", title: "No account",
                                subtitle: "Passage has no account, no analytics and no tracking.", selected: false) {}
                     ChoiceCard(icon: "wifi.slash", title: "Nothing sent",
-                               subtitle: "This version of Passage for iPad makes no network requests.", selected: false) {}
+                               subtitle: "This version of Passage for iPad makes no network requests. With Reminders or Calendar switched on, iPadOS syncs what Passage adds there as it syncs your other reminders.", selected: false) {}
                 }
                 .allowsHitTesting(false)
             } header: { Text("Privacy") }
@@ -495,10 +499,82 @@ struct AboutPage: View {
                 Link("Source code on GitHub", destination: URL(string: "https://github.com/framewright-hub/passage")!)
             } header: { Text("Passage: Find and Cite") }
             SettingsGroup {
-                Text("The iPad version is an early version. On the Mac Passage also has the reading list, the literature matrix, drafts with Check and export, Zotero, Obsidian, Reminders and the AI helper; they come to the iPad step by step.")
+                Text("The iPad version is an early version. On the Mac Passage also has Zotero, Word notes and Word export, the visual draft editor and the AI helper; they come to the iPad step by step.")
                     .font(.footnote)
             } header: { Text("This version") }
         }
         .navigationTitle("About")
     }
+}
+
+/// Reminders and Calendar: the same choices as on the Mac (Settings, Reminders and Calendar).
+struct RemindersPage: View {
+    @EnvironmentObject var tasks: MobileTasks
+    @Environment(\.openURL) private var openURL
+    @StateObject private var confirmRemove = Box(false)
+
+    var body: some View {
+        SettingsScroll {
+            SettingsGroup {
+                Text("Your reading plan and deadlines next to your other plans, on this iPad and on your iPhone. Passage changes only the reminders and events it made.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle(isOn: Binding(get: { tasks.remindersOn }, set: { tasks.setReminders($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Use Reminders")
+                        Text("Reading due dates and draft deadlines as reminders at 9:00, with a link back to Passage. Ticking off a reading reminder marks the paper as read.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if tasks.remindersOn {
+                    Picker("List", selection: Binding(get: { tasks.listID ?? "" }, set: { tasks.listID = $0 })) {
+                        ForEach(tasks.lists, id: \.calendarIdentifier) { Text($0.title).tag($0.calendarIdentifier) }
+                    }
+                }
+            } header: { Text("Reminders") }
+
+            SettingsGroup {
+                Toggle(isOn: Binding(get: { tasks.calendarOn }, set: { tasks.setCalendar($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Use Calendar")
+                        Text("Draft deadlines as all-day events in the calendar you choose, next to meetings with your supervisor.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if tasks.calendarOn {
+                    Picker("Calendar", selection: Binding(get: { tasks.calendarID ?? "" }, set: { tasks.calendarID = $0 })) {
+                        ForEach(tasks.calendars, id: \.calendarIdentifier) { Text($0.title).tag($0.calendarIdentifier) }
+                    }
+                }
+            } header: { Text("Calendar") }
+
+            SettingsGroup {
+                if !tasks.status.isEmpty { Text(tasks.status).font(.footnote).foregroundStyle(.secondary) }
+                Text("Using Passage on a Mac with the same Apple account? Passage takes over the reminders and events it made there instead of making them twice. The due dates come from the device that synced last, so plan your reading on one of them.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if AppleTasks.remindersGranted || AppleTasks.eventsGranted {
+                    Button("Remove Everything Passage Added", role: .destructive) { confirmRemove.value = true }
+                }
+            } header: { Text("Status") }
+        }
+        .navigationTitle("Reminders and Calendar")
+        .onAppear { tasks.refresh() }
+        .alert("Remove everything Passage added to Reminders and Calendar?", isPresented: $confirmRemove.value) {
+            Button("Remove", role: .destructive) { tasks.removeEverything() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Passage switches both off and deletes the reminders and events it made, ticked-off reminders included, and the Passage list if nothing else is in it. Your own reminders and events stay.")
+        }
+        .alert("Passage has no access to \(tasks.denied ?? "")", isPresented: Binding(get: { tasks.denied != nil }, set: { if !$0 { tasks.denied = nil } })) {
+            Button("Open Settings") { if let u = Self.settingsURL { openURL(u) }; tasks.denied = nil }
+            Button("Cancel", role: .cancel) { tasks.denied = nil }
+        } message: {
+            Text("Allow it in the Settings app under Passage, then switch this on again.")
+        }
+    }
+
+    #if os(iOS)
+    static let settingsURL = URL(string: UIApplication.openSettingsURLString)
+    #else
+    static let settingsURL: URL? = nil
+    #endif
 }

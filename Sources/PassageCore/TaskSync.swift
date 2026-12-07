@@ -51,6 +51,23 @@ enum TaskSync {
     static func readingID(_ key: String) -> String { "read:" + key }
     static func draftID(_ file: String) -> String { "draft:" + file }
 
+    /// The first line of a draft reminder's or event's note; Passage recognises its own items by it.
+    static let draftNote = "Draft in Passage: "
+
+    /// A paper on the reading list with a due date: "Read: title" at 9:00 on that day, with a link back to Passage.
+    static func readingItem(key: String, title: String, byline: String, due: Date) -> Item {
+        let link = PassageLink.open(key: key)
+        return Item(id: readingID(key), title: "Read: " + title, day: day(due),
+                    notes: [byline, "Open in Passage: " + link.absoluteString].filter { !$0.isEmpty }.joined(separator: "\n"), url: link)
+    }
+
+    /// A draft with a deadline: "Hand in: title", with the word goal in the note.
+    static func draftItem(file: String, title: String, deadline: Date, target: Int?, words: Int) -> Item {
+        var notes = draftNote + file
+        if let target { notes += "\nWord goal: \(target), written so far: \(words)" }
+        return Item(id: draftID(file), title: "Hand in: " + title, day: day(deadline), notes: notes, url: nil)
+    }
+
     static func day(_ d: Date, calendar: Calendar = .current) -> DateComponents {
         calendar.dateComponents([.year, .month, .day], from: d)
     }

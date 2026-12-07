@@ -21,6 +21,8 @@ targets:
       - path: PassageMobile
       - path: ../../Sources/PassageCore
         group: PassageCore
+      - path: ../../Sources/PassageApple
+        group: PassageApple
       - path: Resources/model
         type: folder
         buildPhase: resources
@@ -46,6 +48,8 @@ targets:
           - CFBundleURLName: cloud.framewright.passage
             CFBundleURLSchemes: [passage]
         ITSAppUsesNonExemptEncryption: false
+        NSRemindersFullAccessUsageDescription: Passage puts your reading due dates and draft deadlines in a Reminders list, and marks a paper as read when you tick its reminder off. It changes only reminders it made.
+        NSCalendarsFullAccessUsageDescription: Passage puts your draft deadlines in the calendar you choose and keeps them up to date. It changes only events it made.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cloud.framewright.passage.ipad

@@ -35,6 +35,10 @@
 	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Passage puts your draft deadlines in the calendar you choose and keeps them up to date. It changes only events it made.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Passage puts your reading due dates and draft deadlines in a Reminders list, and marks a paper as read when you tick its reminder off. It changes only reminders it made.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>UILaunchScreen</key>

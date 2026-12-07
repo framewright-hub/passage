@@ -117,6 +117,17 @@ struct LibrarySmoke {
         let draftsOK = checkSame == wantCheck.count && pages >= 3 && previewPages == pages && drafts.problems.isEmpty && zipSize > 500 && created
             && drafts.items.count == draftCount && quote.contains("[@")
         print("drafts: check \(checkSame)/\(wantCheck.count) same as golden, PDF \(pages) pages, preview \(previewPages) pages, LaTeX zip \(zipSize) bytes, new draft \(created), quote \(quote.suffix(40)) -> \(draftsOK)")
-        exit(same == queries.count && recorded && integrations && plan && followed && draftsOK ? 0 : 1)
+
+        // Reminders and Calendar: what would go there (no EventKit here, so nobody's reminders are touched).
+        let want = MobileTasks.desired(entries: again.study.entries, docs: again.docs, drafts: drafts.items)
+        let planned = again.study.entries.filter { $0.value.due != nil && $0.value.status != "done" }.count
+        let firstItem = want.reading.first
+        let fresh = TaskSync.plan(desired: want.reading + want.drafts, links: [:], remote: [:], readKeys: want.readKeys, completable: true)
+        let tasksOK = want.reading.count == planned && want.reading.allSatisfy { $0.title.hasPrefix("Read: ") }
+            && firstItem?.url == firstItem.map { PassageLink.open(key: String($0.id.dropFirst(5))) }
+            && want.drafts.count == drafts.items.count && want.drafts.allSatisfy { $0.title.hasPrefix("Hand in: ") && $0.notes.hasPrefix(TaskSync.draftNote) }
+            && fresh.count == want.reading.count + want.drafts.count
+        print("tasks: \(want.reading.count) reading reminders of \(planned) planned, \(want.drafts.count) draft deadlines, \(want.readKeys.count) read, first \(firstItem?.title.prefix(40) ?? "-") -> \(tasksOK)")
+        exit(same == queries.count && recorded && integrations && plan && followed && draftsOK && tasksOK ? 0 : 1)
     }
 }

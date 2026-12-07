@@ -62,6 +62,9 @@ final class MobileStudy: ObservableObject {
         put(key, e); schedule(key, title: title)
     }
 
+    /// After Reminders is switched on or off: the notifications of every planned paper, made again or removed.
+    func rescheduleAll(title: (String) -> String?) { for key in entries.keys { schedule(key, title: title(key)) } }
+
     var overdueCount: Int { entries.values.filter { StudyBook.isOverdue($0) }.count }
 
     /// A notification at 9:00 on the due day; asks for permission the first time a date is set.
@@ -70,6 +73,7 @@ final class MobileStudy: ObservableObject {
         let center = UNUserNotificationCenter.current()
         let id = "read-\(key)"
         center.removePendingNotificationRequests(withIdentifiers: [id])
+        guard !MobileTasks.remindersOn else { return }   // the reminder in Reminders rings instead
         let e = entry(key)
         guard let due = e.due, e.status != "done", StudyBook.daysLeft(due) >= 0 else { return }
         center.requestAuthorization(options: [.alert, .sound]) { ok, _ in

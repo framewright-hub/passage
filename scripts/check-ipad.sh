@@ -10,7 +10,7 @@
 # views and the library model, but not iOS-only API use.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-FILES=(Sources/PassageCore/*.swift Apps/iPad/PassageMobile/*.swift)
+FILES=(Sources/PassageCore/*.swift Sources/PassageApple/*.swift Apps/iPad/PassageMobile/*.swift)
 MAC_SDK=$(xcrun --show-sdk-path --sdk macosx)
 
 if IOS_SDK=$(xcrun --show-sdk-path --sdk iphonesimulator 2>/dev/null); then
@@ -29,6 +29,6 @@ trap 'rm -rf "$WORK"' EXIT
 swiftc -O -parse-as-library -sdk "$MAC_SDK" -target arm64-apple-macos14 -lsqlite3 -o "$WORK/LibrarySmoke" \
   Sources/PassageCore/*.swift Apps/iPad/PassageMobile/MobileLibrary.swift Apps/iPad/PassageMobile/MobilePlatform.swift \
   Apps/iPad/PassageMobile/MobileIntegrations.swift Apps/iPad/PassageMobile/MobileStudy.swift Apps/iPad/PassageMobile/MobileDrafts.swift \
-  Apps/iPad/Tests/LibrarySmoke.swift
+  Apps/iPad/PassageMobile/MobileTasks.swift Sources/PassageApple/*.swift Apps/iPad/Tests/LibrarySmoke.swift
 .build/release/passage make-sample sample/source "$WORK" >/dev/null
 PASSAGE_MODEL="$PWD/models/bge-small-en-v1.5" "$WORK/LibrarySmoke" "$WORK/Passage Sample Library" "$WORK/support"

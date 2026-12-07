@@ -45,6 +45,7 @@ final class MobileLibrary: ObservableObject {
     /// Reading list and literature matrix (study.json).
     let study: MobileStudy
     let drafts: MobileDrafts
+    let tasks: MobileTasks
     private let work = DispatchQueue(label: "passage.library", qos: .userInitiated)
     // The store, embedder and searcher are only touched on `work`.
     nonisolated(unsafe) private var store: Store?
@@ -62,6 +63,7 @@ final class MobileLibrary: ObservableObject {
         self.supportDir = base
         study = MobileStudy(supportDir: base)
         drafts = MobileDrafts(folder: supportDir.map { $0.deletingLastPathComponent().appendingPathComponent("Drafts") })
+        tasks = MobileTasks(supportDir: base)
         for s in Source.allCases { if let u = Access.restore("mobile.\(s.rawValue)") { folders[s] = u } }
         usingSample = UserDefaults.standard.bool(forKey: "mobile.sample")
         vault = Access.restore("mobile.vault")
@@ -79,6 +81,7 @@ final class MobileLibrary: ObservableObject {
         if usingSample && UserDefaults.standard.stringArray(forKey: "mobile.sampleDraftsAdded") == nil {
             drafts.seedSample(from: Self.sampleRoot.appendingPathComponent("Drafts"))
         }
+        tasks.start(library: self)
     }
 
     var indexPath: String { supportDir.appendingPathComponent("index.sqlite").path }

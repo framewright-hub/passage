@@ -11,7 +11,7 @@ let package = Package(
         .executableTarget(
             name: "passage",
             path: "Sources",
-            sources: ["PassageCore", "passage"],
+            sources: ["PassageCore", "PassageApple", "passage"],
             linkerSettings: [.linkedLibrary("sqlite3")]
         )
     ]

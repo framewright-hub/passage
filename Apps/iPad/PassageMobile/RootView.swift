@@ -9,18 +9,33 @@ struct RootView: View {
     var body: some View {
         // Rows are plain buttons that set the model, not List(selection:): on iPadOS a list's own selection in a
         // three column split view did not always take a tap (found on an iPad Air, 7.12.2026).
-        NavigationSplitView(columnVisibility: $columns.value, preferredCompactColumn: $model.compactColumn) {
-            Sidebar()
-                .navigationSplitViewColumnWidth(min: 220, ideal: 252, max: 280)
-        } content: {
-            ResultsColumn()
-                .navigationSplitViewColumnWidth(min: 320, ideal: 372, max: 440)
-        } detail: {
-            DetailColumn()
+        Group {
+            if model.section == .dashboard {
+                // the Dashboard has nothing to show next to it, so it takes the whole width beside the sidebar
+                NavigationSplitView(columnVisibility: $columns.value, preferredCompactColumn: $model.compactColumn) {
+                    Sidebar()
+                        .navigationSplitViewColumnWidth(min: 220, ideal: 252, max: 280)
+                } detail: {
+                    DashboardColumn()
+                        .background(look.style == nil ? Color.clear : look.content(scheme))
+                }
+            } else {
+                NavigationSplitView(columnVisibility: $columns.value, preferredCompactColumn: $model.compactColumn) {
+                    Sidebar()
+                        .navigationSplitViewColumnWidth(min: 220, ideal: 252, max: 280)
+                } content: {
+                    ResultsColumn()
+                        .navigationSplitViewColumnWidth(min: 320, ideal: 372, max: 440)
+                } detail: {
+                    DetailColumn()
+                }
+            }
         }
         .navigationSplitViewStyle(.balanced)
         .overlay(alignment: .bottom) { Toast() }
     }
+    @EnvironmentObject var look: MobileAppearance
+    @Environment(\.colorScheme) private var scheme
 }
 
 struct Sidebar: View {
