@@ -285,7 +285,7 @@ struct DocumentDetail: View {
             }
             if doc.isNote {
                 ScrollView {
-                    Text((try? String(contentsOfFile: doc.path, encoding: .utf8)) ?? "This note cannot be shown here.")
+                    Text(Extract.noteText(at: URL(fileURLWithPath: doc.path)) ?? "This note cannot be shown here.")
                         .font(look.reading(17)).lineSpacing(look.leading).foregroundStyle(look.readingText(scheme))
                         .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                         .padding(14)

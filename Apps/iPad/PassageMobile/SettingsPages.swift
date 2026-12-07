@@ -503,7 +503,7 @@ struct AboutPage: View {
                 Link("Source code on GitHub", destination: URL(string: "https://github.com/framewright-hub/passage")!)
             } header: { Text("Passage: Find and Cite") }
             SettingsGroup {
-                Text("The iPad version is an early version. On the Mac Passage also has Zotero, Word notes and Word export, the visual draft editor, organizing folders with AI and AI through a ChatGPT or Claude plan; some come to the iPad step by step.")
+                Text("The iPad version is an early version. On the Mac Passage also has Zotero, old Word (.doc) notes, Word export, the visual draft editor, organizing folders with AI and AI through a ChatGPT or Claude plan; some come to the iPad step by step.")
                     .font(.footnote)
             } header: { Text("This version") }
         }

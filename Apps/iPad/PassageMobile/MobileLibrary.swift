@@ -185,7 +185,7 @@ final class MobileLibrary: ObservableObject {
                     let failed = max(0, stats.failed - skippedWord)
                     var parts: [String] = []
                     if failed > 0 { parts.append("\(failed) files could not be read") }
-                    if skippedWord > 0 { parts.append("\(skippedWord) Word notes are not read on iPad yet") }
+                    if skippedWord > 0 { parts.append("\(skippedWord) old Word (.doc) notes are not read on iPad; save them as .docx") }
                     self.status = parts.isEmpty ? "Index on this iPad, up to date" : parts.joined(separator: ". ")
                     if self.pendingIndex { self.pendingIndex = false; self.update() }
                 }
@@ -237,14 +237,14 @@ final class MobileLibrary: ObservableObject {
         return String(cString: r)
     }
 
-    /// Word, RTF and OpenDocument notes: iPadOS has no reader for them in its text system, so the core skips them
-    /// there (Extract.wordText) until Passage has its own. Counted so the status can say why.
+    /// Old binary Word notes (.doc): the iPad reads .docx, .odt and .rtf (Extract.wordText) but not these.
+    /// Counted so the status can say why.
     nonisolated static func wordNotesSkipped(in notes: URL?) -> Int {
         #if os(iOS)
         guard let notes, let e = FileManager.default.enumerator(at: notes, includingPropertiesForKeys: nil,
                                                                  options: [.skipsHiddenFiles]) else { return 0 }
         return e.compactMap { $0 as? URL }.filter {
-            Extract.wordExtensions.contains($0.pathExtension.lowercased()) && !$0.lastPathComponent.hasPrefix("~$")
+            $0.pathExtension.lowercased() == "doc" && !$0.lastPathComponent.hasPrefix("~$")
         }.count
         #else
         return 0

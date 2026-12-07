@@ -192,9 +192,20 @@ enum Extract {
         if let t = types[url.pathExtension.lowercased()] { opts[.documentType] = t }
         return (try? NSAttributedString(url: url, options: opts, documentAttributes: nil))?.string
         #else
-        // iPadOS has no Word reader in its text system; a .docx reader of Passage's own comes with the iPad app (M3).
-        return nil
+        // iPadOS reads RTF but not Word or OpenDocument: those go through Passage's own reader. Binary .doc
+        // (Word 97 to 2003) is not read on iPad.
+        switch url.pathExtension.lowercased() {
+        case "docx", "odt": return WordReader.text(at: url)
+        case "rtf": return (try? NSAttributedString(url: url, options: [.documentType: NSAttributedString.DocumentType.rtf],
+                                                    documentAttributes: nil))?.string
+        default: return nil
+        }
         #endif
+    }
+
+    /// The whole text of a note, for showing it: Word, RTF and OpenDocument through `wordText`, others as UTF-8.
+    static func noteText(at url: URL) -> String? {
+        wordExtensions.contains(url.pathExtension.lowercased()) ? wordText(at: url) : try? String(contentsOf: url, encoding: .utf8)
     }
 
     /// Notes from Word, RTF, OpenDocument or plain text: paragraphs grouped into passages of

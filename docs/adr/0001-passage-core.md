@@ -67,7 +67,8 @@ consumer appears or when the check script misses a regression.
 
 - Easier: building the iPad app on the same index, search and citation code; comparing behaviour across apps.
 - Harder: contributors must keep AppKit, SwiftUI and app types out of `Sources/PassageCore` (`check-core.sh` tells them).
-- On iPadOS, Word notes are not read until Passage has its own `.docx` reader (the iPad milestone M3 adds it).
+- On iPadOS, Word (.docx) and OpenDocument (.odt) notes are read by Passage's own reader (`WordReader.swift`, ZIP and
+  XML), RTF by the system; old binary Word (.doc) is not read there.
 - A related fix shipped with this change: search results with equal scores are now ordered by chunk id. Before, their
   order depended on hash seeding and changed between runs, which the golden tests exposed.
 
@@ -77,7 +78,8 @@ consumer appears or when the check script misses a regression.
 2. [x] Compare the Mac build with 0.4.3: selftests, search, check, render, LaTeX and BibTeX on the sample library.
 3. [x] With Xcode installed: run `check-core.sh` for iPadOS and fix what it reports (it passed without changes).
 4. [ ] Add `check-core.sh` and `golden.sh` to CI.
-5. [ ] A `.docx` reader in the core for iPadOS and Android parity.
+5. [x] A `.docx` reader in the core for iPadOS (`WordReader.swift`); it gives the same text as macOS on the sample notes
+   and 42 other files. Android needs its own, built to the same rule.
 6. [x] `PassageLocator` (finding a passage on a PDF page) moved into the core, so the iPad marks passages as the Mac does.
 
 ## Addendum, 7 December 2026: `Sources/PassageApple`

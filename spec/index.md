@@ -45,6 +45,11 @@ therefore follow that order in a new index, and ranking uses them to break ties 
 3. Sentences are grouped into passages of about 40 to 90 words, with one sentence of overlap.
 4. Text after a heading that starts the reference list is not indexed.
 
+Notes (Word, OpenDocument, RTF, Markdown, plain text) give one line per paragraph; paragraphs are grouped into
+passages of about 40 to 110 words and long ones split by sentences. Word (.docx) and OpenDocument (.odt) text is the
+body's paragraphs in order, without footnotes, comments, headers, deleted tracked changes or field codes: on macOS
+the system's text reader gives it, elsewhere `WordReader` (ZIP and XML), and the two agree.
+
 Sentence splitting is the step most likely to differ on Android (`BreakIterator`). The golden tests show it:
 a different split moves passage boundaries and changes which passage comes first.
 

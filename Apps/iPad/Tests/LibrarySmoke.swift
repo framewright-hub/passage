@@ -1,5 +1,8 @@
 import Foundation
 import CoreGraphics
+#if canImport(AppKit)
+import AppKit
+#endif
 
 // Runs the iPad app's library model on this Mac: index the sample library, search, copy.
 // Built and run by scripts/check-ipad.sh --run; compares with spec/golden/expected.json.
@@ -143,6 +146,41 @@ struct LibrarySmoke {
             && sources.count == 8 && askPrompt.hasPrefix("Passages:") && askPrompt.contains("[8] ") && askPrompt.hasSuffix("Question: Are confident witnesses usually right?")
             && !AIProvider.available.isEmpty
         print("ai: matrix \(chosen.count) of \(all.count) passages, \(row.count) fields read, ask \(sources.count) sources, prompt \(askPrompt.count) characters -> \(aiOK)")
-        exit(same == queries.count && recorded && integrations && plan && followed && draftsOK && tasksOK && aiOK ? 0 : 1)
+        // Word notes: Passage's own reader (what the iPad uses) gives the same paragraphs as macOS's text system.
+        func paras(_ s: String?) -> [String] {
+            (s ?? "").components(separatedBy: .newlines).map(Extract.clean).filter { !$0.isEmpty }
+        }
+        func system(_ url: URL) -> String? { try? NSAttributedString(url: url, options: [:], documentAttributes: nil).string }
+        var wordFiles = (try? FileManager.default.contentsOfDirectory(at: movedTo.appendingPathComponent("Notes"),
+                                                                     includingPropertiesForKeys: nil)) ?? []
+        wordFiles = wordFiles.filter { $0.pathExtension == "docx" }
+        let made = support.appendingPathComponent("word-check")
+        try? FileManager.default.createDirectory(at: made, withIntermediateDirectories: true)
+        let sampleText = "Méthode et résultats\nParticipants\t(n = 48) were recruited · 24 per group.\n\n"
+            + String(repeating: "A long paragraph about lineup confidence and jury instructions. ", count: 30)
+            + "\nZażółć gęślą jaźń: 証言の信頼性\nLast line."
+        for (ext, type) in [("docx", NSAttributedString.DocumentType.officeOpenXML), ("odt", .openDocument)] {
+            let a = NSAttributedString(string: sampleText)
+            do {
+                let d = try a.data(from: NSRange(location: 0, length: a.length), documentAttributes: [.documentType: type])
+                let u = made.appendingPathComponent("made.\(ext)"); try d.write(to: u); wordFiles.append(u)
+            } catch { print("word: could not make the .\(ext) test file: \(error)") }
+        }
+        var wordSame = 0
+        for f in wordFiles {
+            let mine = paras(WordReader.text(at: f)), theirs = paras(system(f))
+            if !mine.isEmpty && mine == theirs { wordSame += 1 }
+            else { print("word differs: \(f.lastPathComponent) own \(mine.count) paragraphs, system \(theirs.count)") }
+        }
+        let junk = made.appendingPathComponent("junk.docx")
+        try? Data((0..<4000).map { UInt8(truncatingIfNeeded: $0 &* 7919) }).write(to: junk)
+        let firstDocx = wordFiles.first { $0.pathExtension == "docx" }
+        let cut = made.appendingPathComponent("cut.docx")
+        if let f = firstDocx, let d = try? Data(contentsOf: f) { try? d.prefix(d.count / 2).write(to: cut) }
+        let rejects = WordReader.text(at: junk) == nil && WordReader.text(at: cut) == nil
+        let wordOK = wordFiles.count == 4 && wordSame == wordFiles.count && rejects
+        print("word: \(wordSame) of \(wordFiles.count) files the same as the system reader (2 sample .docx, made .docx and .odt), broken files refused \(rejects) -> \(wordOK)")
+
+        exit(same == queries.count && recorded && integrations && plan && followed && draftsOK && tasksOK && aiOK && wordOK ? 0 : 1)
     }
 }
