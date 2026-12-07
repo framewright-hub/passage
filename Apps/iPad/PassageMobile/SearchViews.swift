@@ -54,8 +54,12 @@ struct ResultsColumn: View {
             if model.results.isEmpty {
                 emptyState.frame(maxHeight: .infinity, alignment: .top)
             } else {
-                List(model.results, id: \.chunkID, selection: $model.selected) { h in
-                    ResultRow(hit: h).tag(h.chunkID)
+                List(model.results, id: \.chunkID) { h in
+                    Button { model.choose(h) } label: { ResultRow(hit: h).contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .listRowBackground(RoundedRectangle(cornerRadius: 12)
+                            .fill(model.selected == h.chunkID ? Theme.selection(scheme) : .clear))
+                        .accessibilityAddTraits(model.selected == h.chunkID ? .isSelected : [])
                         .contextMenu { CopyMenu(hit: h) }
                 }
                 .listStyle(.plain)
@@ -127,7 +131,15 @@ struct DetailColumn: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        if let h = model.selectedHit, model.section == .search || model.section == .highlights {
+        if [.all, .papers, .notes].contains(model.section) {
+            if let d = library.docs.first(where: { $0.id == model.selectedDoc }) {
+                DocumentDetail(doc: d)
+            } else {
+                Text("Choose a paper or a note to see it here.")
+                    .foregroundStyle(Theme.secondaryText(scheme))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else if let h = model.selectedHit, model.section == .search || model.section == .highlights {
             VStack(alignment: .leading, spacing: 14) {
                 PassageCard(hit: h)
                 if MobileLibrary.isNote(h) {
@@ -196,5 +208,51 @@ struct PassageCard: View {
         }
         ShareLink(item: MobileLibrary.text(hit, mode: .quote)) { Image(systemName: "square.and.arrow.up") }
             .buttonStyle(.bordered).accessibilityLabel("Share passage")
+    }
+}
+
+/// A paper or a note chosen in All Documents, Papers or Notes: its reference and its first page.
+struct DocumentDetail: View {
+    let doc: DocRow
+    @EnvironmentObject var library: MobileLibrary
+    @EnvironmentObject var model: SearchModel
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(doc.title).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                Text([doc.byline, "\(doc.passages) passages", doc.annotations > 0 ? "\(doc.annotations) highlights" : ""]
+                        .filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.subheadline).foregroundStyle(Theme.secondaryText(scheme))
+                if !doc.isNote {
+                    Text(Citation.format("apa", citekey: doc.citekey, authors: doc.authors, year: doc.year, page: nil, title: doc.title))
+                        .font(.subheadline.weight(.semibold))
+                    HStack(spacing: 8) {
+                        Button("Copy Citation") {
+                            Pasteboard.put(Citation.format("apa", citekey: doc.citekey, authors: doc.authors, year: doc.year, page: nil, title: doc.title))
+                            model.show("Citation copied")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        ShareLink(item: URL(fileURLWithPath: doc.path)) { Label("Open In", systemImage: "square.and.arrow.up") }
+                            .buttonStyle(.bordered)
+                    }
+                }
+            }
+            if doc.isNote {
+                ScrollView {
+                    Text((try? String(contentsOfFile: doc.path, encoding: .utf8)) ?? "This note cannot be shown here.")
+                        .font(.body).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                }
+            } else if FileManager.default.fileExists(atPath: doc.path) {
+                PDFPageView(url: URL(fileURLWithPath: doc.path), pageIndex: 0, passage: nil)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+            } else {
+                Text("This PDF is no longer in your folder.").frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .padding(20)
+        .navigationTitle(doc.title)
+        .inlineTitle()
     }
 }

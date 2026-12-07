@@ -62,6 +62,10 @@ final class SearchModel: ObservableObject {
     @Published private(set) var results: [Hit] = []
     @Published private(set) var searched = false
     @Published var selected: Int64?
+    /// The document chosen in All Documents, Papers or Notes.
+    @Published var selectedDoc: Int64?
+    /// Which column a compact window (Slide Over, narrow Split View) shows.
+    @Published var compactColumn: NavigationSplitViewColumn = .content
     @Published var toast: String?
     private var generation = 0
 
@@ -76,6 +80,16 @@ final class SearchModel: ObservableObject {
         searched = !q.trimmingCharacters(in: .whitespaces).isEmpty
         if !hits.contains(where: { $0.chunkID == selected }) { selected = hits.first?.chunkID }
     }
+
+    func open(_ s: AppSection) {
+        section = s
+        selectedDoc = nil
+        if s == .highlights { filter = "highlights" } else if s == .search && filter == "highlights" { filter = "all" }
+        compactColumn = .content
+    }
+
+    func choose(_ h: Hit) { selected = h.chunkID; compactColumn = .detail }
+    func choose(_ d: DocRow) { selectedDoc = d.id; compactColumn = .detail }
 
     func show(_ message: String) {
         toast = message

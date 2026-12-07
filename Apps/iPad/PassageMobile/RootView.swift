@@ -7,7 +7,9 @@ struct RootView: View {
     @StateObject private var columns = Box(NavigationSplitViewVisibility.all)
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns.value) {
+        // Rows are plain buttons that set the model, not List(selection:): on iPadOS a list's own selection in a
+        // three column split view did not always take a tap (found on an iPad Air, 7.12.2026).
+        NavigationSplitView(columnVisibility: $columns.value, preferredCompactColumn: $model.compactColumn) {
             Sidebar()
                 .navigationSplitViewColumnWidth(min: 220, ideal: 252, max: 280)
         } content: {
@@ -27,8 +29,8 @@ struct Sidebar: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        List(selection: Binding(get: { model.section }, set: { if let s = $0 { model.section = s } })) {
-            Label(AppSection.search.label, systemImage: AppSection.search.symbol).tag(AppSection.search)
+        List {
+            row(.search, count: 0)
             SwiftUI.Section("Library") {
                 row(.all, count: library.docs.count)
                 row(.papers, count: library.docs.filter { !$0.isNote }.count)
@@ -38,7 +40,7 @@ struct Sidebar: View {
                 row(.highlights, count: library.docs.reduce(0) { $0 + $1.annotations })
                 row(.copied, count: library.copied.count)
             }
-            Label(AppSection.settings.label, systemImage: AppSection.settings.symbol).tag(AppSection.settings)
+            row(.settings, count: 0)
         }
         .scrollContentBackground(.hidden)
         .background(Theme.sidebar(scheme))
@@ -47,9 +49,21 @@ struct Sidebar: View {
     }
 
     private func row(_ s: AppSection, count: Int) -> some View {
-        Label { HStack { Text(s.label); Spacer(); if count > 0 { Text("\(count)").monospacedDigit().foregroundStyle(.secondary) } } }
-            icon: { Image(systemName: s.symbol) }
-            .tag(s)
+        let on = model.section == s
+        return Button { model.open(s) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: s.symbol).frame(width: 24).foregroundStyle(on ? .white : Theme.indigo)
+                Text(s.label).fontWeight(on ? .semibold : .regular)
+                Spacer()
+                if count > 0 { Text("\(count)").monospacedDigit().foregroundStyle(on ? .white : .secondary) }
+            }
+            .foregroundStyle(on ? .white : .primary)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(RoundedRectangle(cornerRadius: 10).fill(on ? Theme.indigo : .clear).padding(.horizontal, 8))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

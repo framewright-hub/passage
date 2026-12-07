@@ -54,14 +54,19 @@ struct DocumentList: View {
 
     var body: some View {
         List(docs) { d in
-            VStack(alignment: .leading, spacing: 4) {
-                Text(d.title).font(.headline).lineLimit(2)
-                Text([d.byline, "\(d.passages) passages"].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.subheadline).foregroundStyle(.secondary)
+            Button { model.choose(d) } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(d.title).font(.headline).lineLimit(2)
+                    Text([d.byline, "\(d.passages) passages"].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .swipeActions {
-                Button("Search in it") { model.section = .search; model.query = d.citekey }
-            }
+            .buttonStyle(.plain)
+            .listRowBackground(RoundedRectangle(cornerRadius: 12)
+                .fill(model.selectedDoc == d.id ? Theme.selectionLight : .clear))
+            .accessibilityAddTraits(model.selectedDoc == d.id ? .isSelected : [])
         }
         .navigationTitle(filter.label)
     }
