@@ -222,15 +222,20 @@ struct DashboardView: View {
                 Button("Use My Own Library") { model.settingsCategory = .library; model.section = .settings }
                 Button("Remove Sample") { SampleLibrary.remove(lib: lib); refresh() }
             }
-            if tourVisible {
-                Divider()
-                HStack {
-                    Text("Seven things to try").font(.subheadline.weight(.semibold))
-                    Text("\(steps.filter { tourDone.contains($0.id) }.count) of \(steps.count) done").font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Hide") { UserDefaults.standard.set(false, forKey: "sample.tourVisible"); tourVisible = false }
-                        .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
+            Divider()
+            // the heading stays when the steps are hidden, so Show brings them back
+            HStack {
+                Text("Seven things to try").font(.subheadline.weight(.semibold))
+                Text("\(steps.filter { tourDone.contains($0.id) }.count) of \(steps.count) done").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button(tourVisible ? "Hide" : "Show") {
+                    tourVisible.toggle()
+                    UserDefaults.standard.set(tourVisible, forKey: "sample.tourVisible")
                 }
+                .buttonStyle(.plain).font(.caption).foregroundStyle(tourVisible ? Color.secondary : look.accent)
+                .help(tourVisible ? "Hide the seven steps" : "Show the seven steps again")
+            }
+            if tourVisible {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 10, alignment: .top)], alignment: .leading, spacing: 10) {
                     ForEach(Array(steps.enumerated()), id: \.element.id) { i, s in
                         let done = tourDone.contains(s.id)
