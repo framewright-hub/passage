@@ -56,6 +56,8 @@ struct AskList: View {
             } footer: {
                 Text("Passage sends only the question and the passages that search found for it, and the answer must cite them. Check every claim against its source.")
             }
+            // the card colour of the style, not the system's grey list row (Study Desk)
+            .listRowBackground(look.card(scheme))
 
             if !assistant.history.isEmpty {
                 SwiftUI.Section("Earlier questions") {

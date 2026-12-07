@@ -75,6 +75,8 @@ struct Sidebar: View {
     @EnvironmentObject var model: SearchModel
     @EnvironmentObject var look: MobileAppearance
     @Environment(\.colorScheme) private var scheme
+    /// Width the window controls take from the sidebar's leading edge (WindowControlsProbe).
+    @StateObject private var controls = Box(CGFloat(0))
 
     var body: some View {
         // A plain scroll view of buttons, not a List: the sidebar is paper from edge to edge (Study Desk) and every
@@ -91,6 +93,9 @@ struct Sidebar: View {
                     Text("Passage").font(Theme.serif(22)).foregroundStyle(look.text(scheme))
                 }
                 .padding(.horizontal, 10).padding(.top, 2).padding(.bottom, 8)
+                // in a window (Stage Manager, windowed apps) the close and resize buttons stand in the top leading
+                // corner; the sidebar has no navigation bar to make room for them, so the header steps aside
+                .padding(.leading, max(0, controls.value + 6 - 22))
                 .accessibilityAddTraits(.isHeader)
 
                 row(.dashboard, count: 0)
@@ -118,6 +123,7 @@ struct Sidebar: View {
             }
             .padding(.horizontal, 12).padding(.bottom, 8)
         }
+        .background(WindowControlsProbe { w in if controls.value != w { controls.value = w } })
         .background {
             ZStack {
                 look.sidebar(scheme)
@@ -204,3 +210,49 @@ struct Toast: View {
         }
     }
 }
+
+#if canImport(UIKit)
+/// Reports how far the window controls (close, minimise, resize of a windowed app, iPadOS 26 and later) reach in from
+/// the leading edge of the view it backs: the safe area adapted to the corner, less the plain safe area. Zero on a full
+/// screen app and on iPadOS 17 to 18.
+struct WindowControlsProbe: UIViewRepresentable {
+    let changed: (CGFloat) -> Void
+
+    func makeUIView(context: Context) -> Probe {
+        let v = Probe()
+        v.isUserInteractionEnabled = false
+        v.backgroundColor = .clear
+        v.changed = changed
+        return v
+    }
+    func updateUIView(_ v: Probe, context: Context) { v.changed = changed }
+
+    final class Probe: UIView {
+        var changed: ((CGFloat) -> Void)?
+        private var last: CGFloat = -1
+
+        override func layoutSubviews() { super.layoutSubviews(); report() }
+        override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); report() }
+
+        private func report() {
+            var lead: CGFloat = 0
+            if #available(iOS 26.0, *) {
+                lead = directionalEdgeInsets(for: .safeArea(cornerAdaptation: .horizontal)).leading
+                    - directionalEdgeInsets(for: .safeArea()).leading
+            }
+            lead = max(0, lead.rounded())
+            guard lead != last else { return }
+            last = lead
+            // reported on the next turn of the run loop: SwiftUI state must not change during its own layout
+            let f = changed
+            DispatchQueue.main.async { f?(lead) }
+        }
+    }
+}
+#else
+/// The macOS typecheck (scripts/check-ipad.sh without Xcode) has no window controls to avoid.
+struct WindowControlsProbe: View {
+    let changed: (CGFloat) -> Void
+    var body: some View { Color.clear }
+}
+#endif

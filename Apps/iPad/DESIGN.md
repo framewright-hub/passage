@@ -130,6 +130,16 @@ In a compact window Passage shows only the search field, the results and, after 
 the copy buttons and a small page preview. The card carries the caption "Drag into your paper". The point of this
 layout is to sit next to Pages, Word or Google Docs: search, then drag or copy, without switching apps.
 
+Rules for narrow windows (checked at about 420 pt, 7 December 2026):
+
+- Choosing a section from the sidebar opens its list (`compactColumn = .content`); Today has no list column, so it
+  opens its detail (`.detail`).
+- On iPadOS 26 the window controls sit over the top of the sidebar. `WindowControlsProbe` measures them and the
+  brand header moves right by that width.
+- Rows of buttons use `ViewThatFits`: one row when it fits, otherwise named buttons in one row and icon buttons
+  in a second. Status lines and hints wrap (`fixedSize(horizontal: false, vertical: true)`) instead of truncating.
+- Lists that hold cards (Copied, Settings categories) use `insetGrouped`, so cards keep a margin from the window edge.
+
 ## Drafts (M5, not in the alpha)
 
 Three panes: draft list 236, editor, Check panel 326. Citations render as chips in the editor (`selection` fill),

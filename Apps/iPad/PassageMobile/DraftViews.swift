@@ -110,13 +110,14 @@ struct DraftEditor: View {
                               background: PlatformColor(look.readingBG(scheme)), foreground: PlatformColor(look.readingText(scheme)))
             }
             Divider()
-            HStack(spacing: 10) {
-                if !drafts.problems.isEmpty {
-                    Label("Not in your library: \(drafts.problems.joined(separator: ", "))", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange).lineLimit(1)
+            // the warning and the goal share a line where both fit; in a narrow window the warning takes its own
+            // line, so it is read in full and not cut to "Not in your..."
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { problems; Spacer(); GoalView() }
+                VStack(alignment: .leading, spacing: 4) {
+                    problems.lineLimit(3)
+                    HStack { Spacer(); GoalView() }
                 }
-                Spacer()
-                GoalView()
             }
             .font(.footnote)
             .padding(.horizontal, 14).padding(.vertical, 6)
@@ -135,6 +136,13 @@ struct DraftEditor: View {
         .onAppear { drafts.previewOpen = preview.value }
         // here and not on the picker: the toolbar sits in a ViewThatFits, where onChange did not fire
         .onChange(of: preview.value) { _, on in drafts.previewOpen = on }
+    }
+
+    @ViewBuilder private var problems: some View {
+        if !drafts.problems.isEmpty {
+            Label("Not in your library: \(drafts.problems.joined(separator: ", "))", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange)
+        }
     }
 
     private func toolbar<S: LabelStyle>(_ style: S) -> some View {

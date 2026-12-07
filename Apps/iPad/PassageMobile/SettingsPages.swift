@@ -65,7 +65,8 @@ struct SettingsCategories: View {
             .deskRow(on, look, scheme)
             .accessibilityAddTraits(on ? .isSelected : [])
         }
-        .listStyle(.plain)
+        // inset like Drafts and the Reading List: a plain list ran the rows to the window's edges in a narrow window
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .navigationTitle("Settings")
     }

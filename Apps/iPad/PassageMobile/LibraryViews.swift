@@ -105,6 +105,9 @@ struct CopiedList: View {
             .buttonStyle(.plain)
             .deskRow(false, look, scheme)
         }
+        // inset like Drafts and the Reading List: the default style ran the cards to the window's edges in a
+        // narrow window
+        .listStyle(.insetGrouped)
         .overlay { if library.copied.isEmpty { Text("What you copy appears here, so you can build a reference list later.").foregroundStyle(.secondary).padding() } }
         .scrollContentBackground(.hidden).background(look.content(scheme))
         .navigationTitle("Copied")

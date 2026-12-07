@@ -17,25 +17,41 @@ struct StudyCard: View {
                 ForEach(StudyBook.statuses, id: \.id) { Text($0.name).tag($0.id) }
             }
             .pickerStyle(.segmented)
-            HStack(spacing: 10) {
-                Toggle("Due date", isOn: Binding(get: { e.due != nil }, set: { on in
-                    study.setDue(doc.citekey, on ? Calendar.current.date(byAdding: .day, value: 7, to: Calendar.current.startOfDay(for: Date())) : nil,
-                                 title: doc.title)
-                }))
-                .fixedSize()
-                .disabled(e.status == "done")
-                if let due = e.due {
-                    DatePicker("Due", selection: Binding(get: { due }, set: { study.setDue(doc.citekey, $0, title: doc.title) }),
-                               displayedComponents: .date)
-                        .labelsHidden()
-                    Text(StudyBook.dueText(due)).font(.footnote)
-                        .foregroundStyle(StudyBook.isOverdue(e) ? Desk.danger.of(scheme) : Theme.secondaryText(scheme))
+            // in a narrow window "5 days left" goes under the date instead of being cut to "5 days..."
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { dueToggle(e); duePicker(e); dueText(e); Spacer(minLength: 0) }
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) { dueToggle(e); duePicker(e); Spacer(minLength: 0) }
+                    dueText(e)
                 }
-                Spacer()
             }
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(look.card(scheme)))
+    }
+
+    private func dueToggle(_ e: StudyEntry) -> some View {
+        Toggle("Due date", isOn: Binding(get: { e.due != nil }, set: { on in
+            study.setDue(doc.citekey, on ? Calendar.current.date(byAdding: .day, value: 7, to: Calendar.current.startOfDay(for: Date())) : nil,
+                         title: doc.title)
+        }))
+        .fixedSize()
+        .disabled(e.status == "done")
+    }
+
+    @ViewBuilder private func duePicker(_ e: StudyEntry) -> some View {
+        if let due = e.due {
+            DatePicker("Due", selection: Binding(get: { due }, set: { study.setDue(doc.citekey, $0, title: doc.title) }),
+                       displayedComponents: .date)
+                .labelsHidden()
+        }
+    }
+
+    @ViewBuilder private func dueText(_ e: StudyEntry) -> some View {
+        if let due = e.due {
+            Text(StudyBook.dueText(due)).font(.footnote)
+                .foregroundStyle(StudyBook.isOverdue(e) ? Desk.danger.of(scheme) : Theme.secondaryText(scheme))
+        }
     }
 }
 

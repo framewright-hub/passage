@@ -238,6 +238,7 @@ struct PassageCard: View {
             }
             Text("Drag the quote into your paper, or press and hold a result for more formats.")
                 .font(look.ui(13)).foregroundStyle(Desk.onDark2)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -302,9 +303,12 @@ struct DocumentDetail: View {
                             .font(look.ui(14)).foregroundStyle(look.muted(scheme)).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    // one row where it fits; in a narrow window the two named buttons, then the two symbols, and
+                    // only then one button a row (large text)
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) { actions }
-                        VStack(alignment: .leading, spacing: 8) { actions }
+                        HStack(spacing: 8) { named; symbols }
+                        VStack(alignment: .leading, spacing: 8) { HStack(spacing: 8) { named }; HStack(spacing: 8) { symbols } }
+                        VStack(alignment: .leading, spacing: 8) { named; HStack(spacing: 8) { symbols } }
                     }
                     StudyCard(doc: doc)
                 }
@@ -335,7 +339,7 @@ struct DocumentDetail: View {
         }
     }
 
-    @ViewBuilder private var actions: some View {
+    @ViewBuilder private var named: some View {
         Button("Copy Citation") {
             Pasteboard.put(MobileLibrary.citation(doc))
             model.show("Citation copied")
@@ -345,6 +349,9 @@ struct DocumentDetail: View {
             Task { model.show(MobileLibrary.message(await library.writeLiteratureNote(doc))) }
         }
         .buttonStyle(DeskButtonStyle(fill: look.card(scheme), text: look.text(scheme)))
+    }
+
+    @ViewBuilder private var symbols: some View {
         Button { Pasteboard.put(PassageLink.open(key: doc.citekey).absoluteString); model.show("Link copied") } label: {
             Image(systemName: "link")
         }

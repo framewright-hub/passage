@@ -122,9 +122,11 @@ final class SearchModel: ObservableObject {
     func open(_ s: AppSection) {
         section = s
         selectedDoc = nil
-        if s == .settings { compactColumn = .content; settingsPage = .appearance }
+        if s == .settings { settingsPage = .appearance }
         if s == .highlights { filter = "highlights" } else if s == .search && filter == "highlights" { filter = "all" }
-        compactColumn = .content
+        // Today stands in a split view of two columns (sidebar and detail), so a compact window shows it as the
+        // detail; with .content it stayed on the sidebar (narrow window, simulator, 7.12.2026).
+        compactColumn = s == .dashboard ? .detail : .content
     }
 
     func choose(_ h: Hit) { selected = h.chunkID; compactColumn = .detail }
