@@ -117,6 +117,39 @@ enum DraftText {
 
     static func cite(_ h: Hit) -> String { "[@\(h.citekey)" + (h.pageLabel.map { ", p. \($0)" } ?? "") + "]" }
 
+    /// Where a new citation goes when the cursor is at `location` (UTF-16): a cursor inside a bracketed citation
+    /// (`[@key, p. 4]`) or inside a bare key (`@key`) moves to just after it, so one citation is never split by another.
+    static func insertionPoint(in text: String, at location: Int) -> Int {
+        let ns = text as NSString
+        let loc = min(max(location, 0), ns.length)
+        // bracketed citation: the nearest "[" before the cursor with no "]" between, holding an "@", closed after the cursor
+        let before = ns.substring(to: loc)
+        if let open = before.range(of: "[", options: .backwards),
+           !before[open.upperBound...].contains("]"), !before[open.upperBound...].contains("\n") {
+            let close = ns.range(of: "]", options: [], range: NSRange(location: loc, length: ns.length - loc))
+            if close.location != NSNotFound {
+                let inner = ns.substring(with: NSRange(location: NSRange(open, in: before).location + 1,
+                                                       length: close.location - NSRange(open, in: before).location - 1))
+                if inner.contains("@"), !inner.contains("\n") { return close.location + 1 }
+            }
+        }
+        // bare key: walk back over key characters to an "@", then forward to the end of the key
+        func isKey(_ c: unichar) -> Bool {
+            guard let s = Unicode.Scalar(c) else { return false }
+            return CharacterSet.alphanumerics.contains(s) || "_:.-".unicodeScalars.contains(s)
+        }
+        var i = loc
+        while i > 0, isKey(ns.character(at: i - 1)) { i -= 1 }
+        if i > 0, ns.character(at: i - 1) == 0x40, i < loc || (loc < ns.length && isKey(ns.character(at: loc))) {
+            var j = loc
+            while j < ns.length, isKey(ns.character(at: j)) { j += 1 }
+            // a key does not end in a full stop: "@smith2021." keeps the stop after the citation
+            while j > loc, ns.character(at: j - 1) == 0x2E { j -= 1 }
+            return j
+        }
+        return loc
+    }
+
     /// One finding as `passage check` prints it; the golden test compares these lines across platforms.
     static func line(_ i: CheckItem) -> String {
         (["OK  ", "WARN", "FIX "][i.level.rawValue] + " " + i.title + " | " + i.detail + (i.anchor.map { " | at: \($0)" } ?? ""))

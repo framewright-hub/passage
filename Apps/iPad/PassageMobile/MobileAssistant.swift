@@ -10,7 +10,7 @@ final class MobileAssistant: ObservableObject {
     enum Key {
         static let provider = "mobile.ai.provider", models = "mobile.ai.models", customURL = "mobile.ai.customURL"
         static let history = "mobile.ai.history"
-        static func consent(_ p: AIProvider) -> String { "mobile.ai.consent.\(p.rawValue)" }
+        static let consentPrefix = "mobile.ai.consent"   // AIProvider.consentKey adds the provider, and the host for your own server
     }
 
     @Published var provider: AIProvider { didSet { d.set(provider.rawValue, forKey: Key.provider); status = ""; statusOK = nil; refresh() } }
@@ -75,13 +75,13 @@ final class MobileAssistant: ObservableObject {
     /// never asked for Apple Intelligence, which runs on the iPad). App Store guideline 5.1.2(i).
     func withConsent(_ action: @escaping () -> Void) {
         guard provider != .off else { return }
-        guard provider.company != nil, !d.bool(forKey: Key.consent(provider)) else { action(); return }
+        guard provider.company != nil, !d.bool(forKey: provider.consentKey(Key.consentPrefix, server: customURL)) else { action(); return }
         afterConsent = action
         consentFor = provider
     }
 
     func answerConsent(_ allow: Bool) {
-        if allow, let p = consentFor { d.set(true, forKey: Key.consent(p)); afterConsent?() }
+        if allow, let p = consentFor { d.set(true, forKey: p.consentKey(Key.consentPrefix, server: customURL)); afterConsent?() }
         else { status = "Not sent: permission was not given."; statusOK = false }
         afterConsent = nil; consentFor = nil
     }

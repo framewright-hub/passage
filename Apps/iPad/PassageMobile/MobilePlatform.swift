@@ -74,7 +74,13 @@ struct DraftTextView: UIViewRepresentable {
             return v.textRange(from: a, to: b)
         }
         d.insertAtCursor = { [weak v] s in
-            guard let v, let r = range(v.selectedRange) else { d.text += s; return }
+            guard let v else { d.text += s; return }
+            // a citation never goes inside another one (with a selection, the selection is replaced as typed)
+            var sel = v.selectedRange
+            if sel.length == 0, s.hasPrefix("[@") || s.contains(" [@") {
+                sel.location = DraftText.insertionPoint(in: v.text, at: sel.location)
+            }
+            guard let r = range(sel) else { d.text += s; return }
             v.replace(r, withText: s)
             if d.text != v.text { d.text = v.text }
         }

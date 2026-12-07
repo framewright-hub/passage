@@ -270,9 +270,11 @@ struct PassageCard: View {
 
 /// A quiet button on a dark card: paper text on a faint paper fill.
 struct OnDarkButtonStyle: ButtonStyle {
+    /// Read when the parent draws, so a new Dynamic Type size changes the style value and SwiftUI draws it again.
+    var scale: CGFloat = Theme.type
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold))
+            .font(.system(size: 15 * scale, weight: .semibold))   // follows Dynamic Type like the serif titles
             .padding(.horizontal, 14).frame(minWidth: 48, minHeight: 48)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Desk.onDark.opacity(configuration.isPressed ? 0.22 : 0.12)))
             .foregroundStyle(Desk.onDark)

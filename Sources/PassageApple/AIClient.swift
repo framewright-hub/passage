@@ -86,6 +86,14 @@ enum AIProvider: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Where a permission to send is remembered: per provider, and for your own server per host as well,
+    /// so pointing Passage at a different server asks again.
+    func consentKey(_ prefix: String, server: String) -> String {
+        guard self == .custom else { return "\(prefix).\(rawValue)" }
+        let host = URLComponents(string: server.trimmingCharacters(in: .whitespaces))?.host?.lowercased() ?? ""
+        return "\(prefix).\(rawValue).\(host)"
+    }
+
     /// Alert title for the permission question.
     var consentTitle: String {
         self == .custom ? "Send passages to your server?" : "Send passages to \(company ?? label)?"
@@ -196,7 +204,8 @@ enum Keychain {
         SecItemDelete(base as CFDictionary)
         guard let value, !value.isEmpty else { return }
         var add = base; add[kSecValueData as String] = Data(value.utf8)
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
+        // this device only: a key does not travel in a backup to another device, where it would have to be entered again anyway
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         SecItemAdd(add as CFDictionary, nil)
     }
 }

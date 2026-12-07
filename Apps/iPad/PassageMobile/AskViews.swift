@@ -35,20 +35,20 @@ struct AskList: View {
                         .submitLabel(.send)
                         .onSubmit(send)
                     HStack {
-                        Text("With \(assistant.provider.label)").font(.caption).foregroundStyle(.secondary)
+                        Text("With \(assistant.provider.label)").font(.caption).muted()
                         Spacer()
                         if assistant.busy { ProgressView() }
                         Button("Ask", action: send).buttonStyle(DeskButtonStyle(fill: look.accent, text: look.onAccent))
                             .disabled(assistant.busy || question.value.trimmingCharacters(in: .whitespaces).count < 3)
                     }
                     if !assistant.status.isEmpty {
-                        Text(assistant.status).font(.footnote).foregroundStyle(assistant.statusOK == false ? Color.orange : .secondary)
+                        Text(assistant.status).font(.footnote).foregroundStyle(assistant.statusOK == false ? look.danger(scheme) : look.muted(scheme))
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("The AI helper is off").font(.headline)
                         Text("Turn it on to ask questions about your reading. It answers only from passages in your library and cites each one. Apple Intelligence runs on this iPad; with an API key the question and the matching passages go to the provider you choose.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).muted()
                         Button("Open AI Helper Settings") { model.open(.settings); model.settingsPage = .ai; model.compactColumn = .detail }
                     }
                     .padding(.vertical, 4)
@@ -87,7 +87,7 @@ struct AskList: View {
         Button { assistant.selected = r.id; model.compactColumn = .detail } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(r.question).font(look.ui(15, .semibold)).lineLimit(2)
-                Text(r.date.formatted(date: .abbreviated, time: .shortened) + " \u{00B7} " + r.provider).font(look.ui(12)).foregroundStyle(.secondary).lineLimit(1)
+                Text(r.date.formatted(date: .abbreviated, time: .shortened) + " \u{00B7} " + r.provider).font(look.ui(12)).muted().lineLimit(2)
             }
             .padding(.vertical, look.rowPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -126,13 +126,13 @@ struct AskDetail: View {
                         Button { open.value = AskSourceItem(source: s) } label: {
                             HStack(alignment: .top, spacing: 10) {
                                 Text("[\(s.n)]").font(.callout.monospacedDigit().weight(.semibold))
-                                    .foregroundStyle(cited.contains(s.n) ? look.accent : .secondary)
+                                    .foregroundStyle(cited.contains(s.n) ? look.accent : look.muted(scheme))
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(s.citation).font(.callout.weight(.semibold))
-                                    Text(s.text).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+                                    Text(s.text).font(.footnote).muted().lineLimit(3)
                                 }
                                 Spacer(minLength: 0)
-                                Image(systemName: "doc.text.magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                                Image(systemName: "doc.text.magnifyingglass").muted().accessibilityHidden(true)
                             }
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -143,7 +143,7 @@ struct AskDetail: View {
                         .accessibilityHint(cited.contains(s.n) ? "Cited in the answer. Opens the passage on its page." : "Not cited in the answer. Opens the passage on its page.")
                     }
                     Text("\(r.provider) \u{00B7} \(r.date.formatted(date: .abbreviated, time: .shortened)). The answer may be wrong; check it against the sources.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).muted()
                 }
                 .padding(20)
             }
@@ -194,7 +194,7 @@ struct AIHelperPage: View {
         SettingsScroll {
             SettingsGroup {
                 Text("The helper answers questions from your library and fills the literature matrix. It sees only the passages that search found and must cite them. Your papers stay on this iPad.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).muted()
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10, alignment: .top)], spacing: 10) {
                     ChoiceCard(icon: "power", title: "Off", subtitle: "Passage sends nothing anywhere.",
                                selected: assistant.provider == .off) { assistant.provider = .off }
@@ -212,7 +212,7 @@ struct AIHelperPage: View {
                     let st = AIClient.appleStatus()
                     Label(st.message, systemImage: st.ok ? "checkmark.circle" : "exclamationmark.triangle")
                         .foregroundStyle(st.ok ? Color.primary : Color.orange)
-                    Text(AIProvider.apple.note).font(.caption).foregroundStyle(.secondary)
+                    Text(AIProvider.apple.note).font(.caption).muted()
                 } header: { Text("Apple Intelligence") }
             }
 
@@ -222,7 +222,7 @@ struct AIHelperPage: View {
                         ForEach(apiProviders) { Text($0.label).tag($0) }
                     }
                     if !assistant.provider.note.isEmpty {
-                        Text(assistant.provider.note).font(.caption).foregroundStyle(.secondary)
+                        Text(assistant.provider.note).font(.caption).muted()
                     }
                     if assistant.provider == .custom {
                         TextField("Server address, like https://example.edu/v1", text: $assistant.customURL)
@@ -245,7 +245,7 @@ struct AIHelperPage: View {
                         Link("Get a key from \(assistant.provider.label)", destination: url).font(.footnote)
                     }
                     Text("The key is kept in this iPad's Keychain and sent only to \(assistant.provider.company ?? assistant.provider.label). Use of the provider may cost money; its prices apply.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).muted()
                 } header: { Text("API key") }
             }
 
@@ -257,7 +257,7 @@ struct AIHelperPage: View {
                             TextField("Model name", text: Binding(get: { assistant.model }, set: { assistant.model = $0 }))
                                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                             Text(assistant.loadingModels ? "Reading the model list…" : "The model list could not be read; enter a model name or save a key first.")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).muted()
                         } else {
                             Picker("Model", selection: Binding(get: { assistant.model }, set: { assistant.model = $0 })) {
                                 ForEach(list, id: \.self) { Text($0).tag($0) }

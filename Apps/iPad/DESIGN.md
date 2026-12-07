@@ -113,6 +113,8 @@ keep their own colours through `MobileAppearance`.
 - VoiceOver reads a result as "Ortega et al., 2023, page 1. The relation weakened sharply…"; the citation chip is part of that label, not a separate stop.
 - Icon-only buttons have labels (Share passage, Settings). The highlight on the PDF page is not the only signal: the card names the page.
 - Text follows Dynamic Type up to Accessibility 2 (about 1.9 times the default) and stops there, so three columns still read; the app's own text size in Settings multiplies it. RootView turns the system size into `look.system` and `Theme.type`. Today drops to two cards across, then one, as the text grows (it counts its width in text units), the reading ring grows with its label, and the sidebar scrolls to the rows below. Checked in the simulator at XXXL and Accessibility 2 (7.12.2026); not checked with VoiceOver.
+- Secondary text uses the `muted` token (`.muted()`), never the system `.secondary`: that see-through grey falls to about 3.3:1 on the paper cards in light mode. Buttons (`DeskButtonStyle`, `OnDarkButtonStyle`) follow Dynamic Type like the serif titles. Small links ("All") keep a 44 × 44 pt target.
+- Checks: `scripts/check-tokens.sh` computes the contrast of every Study Desk text colour on every surface (4.5:1 or more, light and dark); the UI test `Apps/iPad/UITests/AccessibilityAudit.swift` runs the system accessibility audit on every section (`xcodebuild test`). The audit's own contrast and "text clipped" checks are left out there, as they flagged text the tokens give 9:1 to 15:1.
 
 ## Motion
 

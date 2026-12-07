@@ -10,7 +10,7 @@ struct SetupView: View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Where are your papers?").font(.system(.largeTitle, design: .serif).weight(.semibold))
             Text("Passage reads them where they are. Nothing is uploaded, and the search index stays on this iPad.")
-                .foregroundStyle(.secondary)
+                .muted()
             SourceRow(source: .pdfs, detail: "Required. iCloud Drive, OneDrive, Google Drive or On My iPad.") { picking.value = .pdfs }
             SourceRow(source: .bib, detail: "Optional. Full references for papers, and for literature notes.") { picking.value = .bib }
             SourceRow(source: .notes, detail: "Optional. Markdown and text notes are searched too.") { picking.value = .notes }
@@ -35,7 +35,7 @@ struct SourceRow: View {
                     .font(.title2).foregroundStyle(Theme.indigo).frame(width: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(source.label).font(.headline)
-                    Text(library.folders[source]?.lastPathComponent ?? detail).font(.subheadline).foregroundStyle(.secondary)
+                    Text(library.folders[source]?.lastPathComponent ?? detail).font(.subheadline).muted()
                 }
                 Spacer()
                 Text(library.folders[source] == nil ? "Choose" : "Change").font(.subheadline.weight(.semibold))
@@ -108,7 +108,7 @@ struct CopiedList: View {
         // inset like Drafts and the Reading List: the default style ran the cards to the window's edges in a
         // narrow window
         .listStyle(.insetGrouped)
-        .overlay { if library.copied.isEmpty { Text("What you copy appears here, so you can build a reference list later.").foregroundStyle(.secondary).padding() } }
+        .overlay { if library.copied.isEmpty { Text("What you copy appears here, so you can build a reference list later.").muted().padding() } }
         .scrollContentBackground(.hidden).background(look.content(scheme))
         .navigationTitle("Copied")
     }

@@ -28,7 +28,7 @@ struct DraftList: View {
                     Image(systemName: "square.and.pencil").font(.largeTitle).foregroundStyle(look.accent)
                     Text("No drafts yet").font(.headline)
                     Text("Write a paper here with citations from your library, check it before handing in and export an APA formatted PDF.")
-                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(.callout).muted().multilineTextAlignment(.center)
                     Button("New Draft") { open(new: true) }.buttonStyle(DeskButtonStyle(fill: look.accent, text: look.onAccent))
                 }
                 .padding(30)
@@ -57,7 +57,7 @@ struct DraftList: View {
         Button { drafts.selected = d.url; model.compactColumn = .detail } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(d.title).font(look.ui(15, .semibold)).lineLimit(2)
-                Text(d.modified.formatted(date: .abbreviated, time: .shortened)).font(look.ui(13)).foregroundStyle(.secondary)
+                Text(d.modified.formatted(date: .abbreviated, time: .shortened)).font(look.ui(13)).muted()
             }
             .padding(.vertical, look.rowPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -208,6 +208,8 @@ struct DraftEditor: View {
 /// Words against the goal and days to the deadline, from the draft's paper details.
 struct GoalView: View {
     @EnvironmentObject var drafts: MobileDrafts
+    @EnvironmentObject var look: MobileAppearance
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         HStack(spacing: 8) {
             if let t = drafts.target, t > 0 {
@@ -217,10 +219,11 @@ struct GoalView: View {
                 Text("\(drafts.wordCount.formatted()) words").monospacedDigit()
             }
             if let d = drafts.daysLeft {
-                Text(DraftText.dueText(d)).fixedSize().foregroundStyle(d < 0 ? .red : d <= 3 ? .orange : .secondary)
+                Text(DraftText.dueText(d)).fixedSize().foregroundStyle(d <= 3 ? look.danger(scheme) : look.muted(scheme))
+                    .fontWeight(d < 0 ? .semibold : nil)
             }
         }
-        .foregroundStyle(.secondary)
+        .muted()
         .accessibilityElement(children: .combine)
     }
 }
@@ -239,13 +242,13 @@ struct CitePicker: View {
             List {
                 if hits.value.isEmpty {
                     Text(query.value.count < 3 ? "Describe the passage you want to cite in a few words." : "No passages found.")
-                        .foregroundStyle(.secondary)
+                        .muted()
                 }
                 ForEach(hits.value, id: \.chunkID) { h in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(h.text).lineLimit(4).font(.callout)
                         HStack {
-                            Text(MobileLibrary.citation(h)).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            Text(MobileLibrary.citation(h)).font(.caption.monospaced()).muted()
                             Spacer()
                             Button("Cite") { insert(DraftText.cite(h)) }
                             Button("Quote") { insert(DraftText.quote(h)) }
@@ -319,10 +322,10 @@ struct CheckSheet: View {
                 .accessibilityLabel(i.level == .ok ? "Fine" : i.level == .warning ? "To review" : "To fix")
             VStack(alignment: .leading, spacing: 3) {
                 Text(i.title).font(.callout.weight(.semibold))
-                Text(i.detail).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(i.detail).font(.footnote).muted().fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            if i.anchor != nil { Image(systemName: "arrow.right.circle").foregroundStyle(.secondary).accessibilityHidden(true) }
+            if i.anchor != nil { Image(systemName: "arrow.right.circle").muted().accessibilityHidden(true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

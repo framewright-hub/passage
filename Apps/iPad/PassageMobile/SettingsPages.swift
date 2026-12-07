@@ -54,7 +54,7 @@ struct SettingsCategories: View {
                     Image(systemName: p.symbol).font(.title3).foregroundStyle(look.accent).frame(width: 30)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.title).font(.headline)
-                        Text(p.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                        Text(p.subtitle).font(.subheadline).muted()
                     }
                     Spacer()
                 }
@@ -146,7 +146,7 @@ struct ChoiceCard<Accessory: View>: View {
                 Image(systemName: icon).font(.title3).foregroundStyle(selected ? look.accent : .secondary)
                 Text(title).font(.callout.weight(.semibold)).multilineTextAlignment(.leading)
                 if !subtitle.isEmpty {
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                    Text(subtitle).font(.caption).muted().multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 accessory()
@@ -188,7 +188,7 @@ struct AppearancePage: View {
                 }
                 .disabled(look.style != nil).opacity(look.style != nil ? 0.5 : 1)
                 if let s = look.style {
-                    Text("The \(s.name) style sets light or dark itself.").font(.caption).foregroundStyle(.secondary)
+                    Text("The \(s.name) style sets light or dark itself.").font(.caption).muted()
                 }
             } header: { Text("Light or dark") }
 
@@ -198,16 +198,16 @@ struct AppearancePage: View {
                     ForEach(StyleSpec.premium) { styleCard($0) }
                 }
                 Text("Styles change the window around your work. Passages, notes and PDFs keep a plain reading surface for long reading.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).muted()
             } header: { Text("Style") }
 
             SettingsGroup {
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack { Text("Text size"); Spacer(); Text("\(Int(look.textSize)) pt").foregroundStyle(.secondary).monospacedDigit() }
+                    HStack { Text("Text size"); Spacer(); Text("\(Int(look.textSize)) pt").muted().monospacedDigit() }
                     HStack {
-                        Text("Small").font(.caption).foregroundStyle(.secondary)
+                        Text("Small").font(.caption).muted()
                         Slider(value: $look.textSize, in: 12...22, step: 1).accessibilityLabel("Text size")
-                        Text("Large").font(.caption).foregroundStyle(.secondary)
+                        Text("Large").font(.caption).muted()
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
@@ -253,7 +253,7 @@ struct AppearancePage: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Initial confidence under fair conditions").font(look.ui(14, .semibold))
                 Text("High-confidence initial identifications were correct in 91 percent of cases.").font(look.ui(15)).lineLimit(3)
-                Text("(Ortega et al., 2023, p. 1)").font(look.ui(12)).foregroundStyle(.secondary)
+                Text("(Ortega et al., 2023, p. 1)").font(look.ui(12)).muted()
             }
             .padding(.vertical, look.rowPadding + 6).padding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -293,7 +293,7 @@ struct AppearancePage: View {
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 HStack(spacing: 4) {
                     Text(s?.name ?? "Passage").font(.caption).lineLimit(1)
-                    if s == nil { Text("Default").font(.caption).foregroundStyle(.secondary) }
+                    if s == nil { Text("Default").font(.caption).muted() }
                 }
             }
             .padding(7)
@@ -350,7 +350,7 @@ struct CitationsPage: View {
     var body: some View {
         SettingsScroll {
             SettingsGroup {
-                Text("Used when you copy a quote or a citation, and shown next to every result.").font(.caption).foregroundStyle(.secondary)
+                Text("Used when you copy a quote or a citation, and shown next to every result.").font(.caption).muted()
                 LazyVGrid(columns: cardColumns, spacing: 10) {
                     style("apa", "APA 7", "Psychology and most social sciences.", "(Smith & Lee, 2021, p. 5)", "text.quote")
                     style("pandoc", "Pandoc", "Markdown drafts with Zotero or Pandoc.", "[@smith2021, p. 5]", "chevron.left.forwardslash.chevron.right")
@@ -400,16 +400,16 @@ struct LibraryPage: View {
                     }
                 }
                 if let p = library.problem { Label(p, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
-                if !library.status.isEmpty { Text(library.status).font(.footnote).foregroundStyle(.secondary) }
+                if !library.status.isEmpty { Text(library.status).font(.footnote).muted() }
             } header: { Text("What Passage has read") }
 
             SettingsGroup {
                 Text("One Markdown note per paper in your Obsidian vault or any folder: the APA reference, a link back to the paper in Passage and every highlight with its page. Your own text below Passage's part is never changed, and a note Passage did not write is left alone. The same notes as Passage on the Mac.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).muted()
                 HStack {
                     VStack(alignment: .leading) {
                         Text("Folder for notes")
-                        Text(library.vault?.lastPathComponent ?? "Not chosen").font(.caption).foregroundStyle(.secondary)
+                        Text(library.vault?.lastPathComponent ?? "Not chosen").font(.caption).muted()
                     }
                     Spacer()
                     Button(library.vault == nil ? "Choose" : "Change") { pickingVault.value = true }.buttonStyle(.borderless)
@@ -417,9 +417,9 @@ struct LibraryPage: View {
                 }
                 if library.vault != nil {
                     Button("Update All Notes") { Task { noteStatus.value = await library.updateLiteratureNotes() } }
-                    if !noteStatus.value.isEmpty { Text(noteStatus.value).font(.footnote).foregroundStyle(.secondary) }
+                    if !noteStatus.value.isEmpty { Text(noteStatus.value).font(.footnote).muted() }
                 }
-                Text("To write a note, open a paper in Papers and press Literature Note.").font(.footnote).foregroundStyle(.secondary)
+                Text("To write a note, open a paper in Papers and press Literature Note.").font(.footnote).muted()
             } header: { Text("Literature notes for Obsidian") }
 
             SettingsGroup {
@@ -450,7 +450,7 @@ struct LibraryPage: View {
         return HStack {
             VStack(alignment: .leading) {
                 Text(s.label)
-                Text(chosen?.lastPathComponent ?? "Not chosen").font(.caption).foregroundStyle(.secondary)
+                Text(chosen?.lastPathComponent ?? "Not chosen").font(.caption).muted()
             }
             Spacer()
             Button(chosen == nil ? "Choose" : "Change") { picking.value = s }.buttonStyle(.borderless)
@@ -462,7 +462,7 @@ struct LibraryPage: View {
 
     private func stat(_ icon: String, _ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Image(systemName: icon).foregroundStyle(.secondary)
+            Image(systemName: icon).muted()
             Text(title).font(.callout.weight(.semibold))
             Text(value).font(.title2.weight(.semibold)).monospacedDigit()
         }
@@ -519,12 +519,12 @@ struct RemindersPage: View {
         SettingsScroll {
             SettingsGroup {
                 Text("Your reading plan and deadlines next to your other plans, on this iPad and on your iPhone. Passage changes only the reminders and events it made.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).muted()
                 Toggle(isOn: Binding(get: { tasks.remindersOn }, set: { tasks.setReminders($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Use Reminders")
                         Text("Reading due dates and draft deadlines as reminders at 9:00, with a link back to Passage. Ticking off a reading reminder marks the paper as read.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).muted()
                     }
                 }
                 if tasks.remindersOn {
@@ -539,7 +539,7 @@ struct RemindersPage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Use Calendar")
                         Text("Draft deadlines as all-day events in the calendar you choose, next to meetings with your supervisor.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).muted()
                     }
                 }
                 if tasks.calendarOn {
@@ -550,9 +550,9 @@ struct RemindersPage: View {
             } header: { Text("Calendar") }
 
             SettingsGroup {
-                if !tasks.status.isEmpty { Text(tasks.status).font(.footnote).foregroundStyle(.secondary) }
+                if !tasks.status.isEmpty { Text(tasks.status).font(.footnote).muted() }
                 Text("Using Passage on a Mac with the same Apple account? Passage takes over the reminders and events it made there instead of making them twice. The due dates come from the device that synced last, so plan your reading on one of them.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).muted()
                 if AppleTasks.remindersGranted || AppleTasks.eventsGranted {
                     Button("Remove Everything Passage Added", role: .destructive) { confirmRemove.value = true }
                 }

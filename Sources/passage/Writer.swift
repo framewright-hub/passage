@@ -524,7 +524,12 @@ struct MarkdownEditor: NSViewRepresentable {
         drafts.insertAtCursor = { [weak v] s in
             guard let v else { d.text += s; return }
             v.window?.makeFirstResponder(v)
-            v.insertText(s, replacementRange: v.selectedRange())
+            // a citation never goes inside another one (with a selection, the selection is replaced as typed)
+            var r = v.selectedRange()
+            if r.length == 0, s.hasPrefix("[@") || s.contains(" [@") {
+                r.location = DraftText.insertionPoint(in: v.string, at: r.location)
+            }
+            v.insertText(s, replacementRange: r)
         }
         drafts.selectInEditor = { [weak v] r in
             guard let v, NSMaxRange(r) <= (v.string as NSString).length else { return }

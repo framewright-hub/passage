@@ -59,7 +59,7 @@ enum Desk {
     static let text = Pair(light: 0x292B49, dark: 0xF3EFE4)
     static let muted = Pair(light: 0x5F5A4C, dark: 0xBDB9CC)
     /// Links, the chosen sidebar row and tab: indigo, lighter at night so it reads on the dark canvas.
-    static let accentText = Pair(light: 0x515B8F, dark: 0xB4BAE0)
+    static let accentText = Pair(light: 0x4D5688, dark: 0xB4BAE0)
     static let selection = Pair(light: 0xE4E7F3, dark: 0x2F3566)
     /// The one dark card per screen (Continue, the chosen passage) and the text on it.
     static let dark = Pair(light: 0x292B49, dark: 0x343B70)
@@ -67,8 +67,8 @@ enum Desk {
     static let onDark2 = Color(hex: 0xC9CCE2)
     static let lamp = Color(hex: 0xF7E08A)
     static let onLamp = Color(hex: 0x292B49)
-    static let danger = Pair(light: 0xA3483A, dark: 0xE59A8C)
-    static let ok = Pair(light: 0x3F7A5A, dark: 0x8CCBA5)
+    static let danger = Pair(light: 0x914034, dark: 0xE59A8C)
+    static let ok = Pair(light: 0x326248, dark: 0x8CCBA5)
     /// Reading status in the ring: done, reading, to read, not planned.
     static let ring = [Pair(light: 0x292B49, dark: 0xF3EFE4), Pair(light: 0x515B8F, dark: 0x8E97C9),
                        Pair(light: 0xA7AED2, dark: 0x515B8F), Pair(light: 0xE2DCCD, dark: 0x363A66)]
@@ -102,9 +102,11 @@ extension View {
 struct DeskButtonStyle: ButtonStyle {
     var fill: Color
     var text: Color
+    /// Read when the parent draws, so a new Dynamic Type size changes the style value and SwiftUI draws it again.
+    var scale: CGFloat = Theme.type
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold))
+            .font(.system(size: 15 * scale, weight: .semibold))   // follows Dynamic Type like the serif titles
             .padding(.horizontal, 18).frame(minHeight: 48)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(fill))
             .foregroundStyle(text)

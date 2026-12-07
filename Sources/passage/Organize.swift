@@ -74,7 +74,7 @@ final class Organizer: ObservableObject, @unchecked Sendable {
     /// Titles and the first lines of files leave the Mac when the AI runs elsewhere: say so and ask first.
     private func consent(_ ai: Assistant) -> Bool {
         guard let company = ai.provider.company else { return true }
-        let key = "ai.consent.organize.\(ai.provider.rawValue)"
+        let key = ai.provider.consentKey("ai.consent.organize", server: ai.customURL)
         if UserDefaults.standard.bool(forKey: key) { return true }
         let a = NSAlert()
         a.messageText = "Send file titles to \(company)?"

@@ -150,3 +150,16 @@ extension View {
         }
     }
 }
+
+/// Secondary text in the current look. The system `.secondary` is a see-through grey that falls to about 3.3:1
+/// on the Study Desk paper cards in light mode; `muted` keeps 4.5:1 or more on every Study Desk surface.
+/// A premium style still gets the system `.secondary`.
+struct MutedText: ViewModifier {
+    @EnvironmentObject var look: MobileAppearance
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View { content.foregroundStyle(look.muted(scheme)) }
+}
+
+extension View {
+    func muted() -> some View { modifier(MutedText()) }
+}

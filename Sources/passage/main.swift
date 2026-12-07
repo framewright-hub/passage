@@ -185,6 +185,13 @@ do {
         check("https server accepted", AIClient.addressProblem("https://example.edu/v1") == nil)
         check("http on this Mac accepted", AIClient.addressProblem("http://localhost:11434/v1") == nil && AIClient.addressProblem("http://127.0.0.1:1234/v1") == nil)
         check("plain http elsewhere refused", AIClient.addressProblem("http://example.edu/v1") != nil)
+        // permission to send passages: your own server is asked again for a new host
+        check("consent: one key per company provider", AIProvider.openai.consentKey("ai.consent", server: "https://x.org/v1") == "ai.consent.openai"
+              && AIProvider.openai.consentKey("ai.consent", server: "") == "ai.consent.openai")
+        check("consent: own server keyed by host", AIProvider.custom.consentKey("ai.consent", server: "https://Uni.example.edu/v1")
+              == AIProvider.custom.consentKey("ai.consent", server: "https://uni.example.edu/other")
+              && AIProvider.custom.consentKey("ai.consent", server: "https://uni.example.edu/v1")
+              != AIProvider.custom.consentKey("ai.consent", server: "https://evil.example.com/v1"))
         check("address with a password refused", AIClient.addressProblem("https://user:secret@example.edu/v1") != nil)
         check("not an address refused", AIClient.addressProblem("example edu") != nil && AIClient.addressProblem("file:///etc/passwd") != nil)
         check("custom provider refuses http before sending", (try? AIClient(provider: .custom, model: "m", baseURL: "http://example.edu/v1").endpoint()) == nil)
@@ -352,6 +359,14 @@ do {
         check("folder name: slashes, colons, dashes", Organizer.folderName("Eye/witness: Memory \u{2014} 2020") == "Eye witness Memory - 2020")
         check("folder name: dots and empty", Organizer.folderName("..") == "Other" && Organizer.folderName("  ") == "Other" && Organizer.folderName("../x") == "x")
         check("folder name: length", Organizer.folderName(String(repeating: "a", count: 200)).count <= 60)
+        // a new citation never goes inside another one
+        let ct = "See [@chen2019instructions, p. 4] and @ortega2023 here."
+        check("cite: cursor in a bracketed citation", DraftText.insertionPoint(in: ct, at: 10) == 33)
+        check("cite: cursor just after the opening bracket", DraftText.insertionPoint(in: ct, at: 5) == 33)
+        check("cite: cursor in a bare key", DraftText.insertionPoint(in: ct, at: 42) == 49)
+        check("cite: cursor in plain text", DraftText.insertionPoint(in: ct, at: 2) == 2 && DraftText.insertionPoint(in: ct, at: 34) == 34)
+        check("cite: brackets without a key", DraftText.insertionPoint(in: "a [note] b", at: 4) == 4)
+        check("cite: bare key before a full stop", DraftText.insertionPoint(in: "As @smith2021.", at: 6) == 13)
         // moving, never overwriting, and back
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("passage-organize-\(getpid())")
         try? FileManager.default.removeItem(at: tmp)

@@ -147,7 +147,8 @@ final class SearchModel: ObservableObject {
             }
             library.study.addReading(key, due: due, title: d.title)
             section = .reading; selectedDoc = d.id; compactColumn = .detail
-            show("Added to the reading list")
+            // say the date, as the Mac does: a link from a web page may have changed it
+            show(due.map { "On your reading list, due \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "On your reading list")
         case nil:
             show("Passage does not understand this link.")
         }

@@ -105,7 +105,7 @@ final class Assistant: ObservableObject {
     func ensureConsent() -> Bool {
         guard provider != .off else { return false }
         guard provider.company != nil else { return true }
-        let key = "ai.consent.\(provider.rawValue)"
+        let key = provider.consentKey("ai.consent", server: customURL)
         if UserDefaults.standard.bool(forKey: key) { return true }
         let a = NSAlert()
         a.messageText = provider.consentTitle

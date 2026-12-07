@@ -57,3 +57,23 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon   # from design/brand/set-2, made full-bleed by scripts/make-ipad-icon.swift
         INFOPLIST_FILE: PassageMobile/Info.plist
         CODE_SIGN_STYLE: Automatic
+  PassageMobileUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: PassageMobile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cloud.framewright.passage.ipad.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+schemes:
+  PassageMobile:
+    build:
+      targets:
+        PassageMobile: all
+    test:
+      targets:
+        - PassageMobileUITests

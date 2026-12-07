@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Search: results with the same score now always come in the same order. Before, their order could change from one search to the next.
+- Drafts: Cite and Quote never put a citation inside another one. With the cursor inside `[@key, p. 4]` or `@key`, the new citation goes right after it.
+- AI Helper: permission to send passages to your own server (Other, OpenAI compatible) is now kept per server address, so pointing Passage at a different server asks again. If you had allowed your server before, Passage asks once more.
+- AI Helper: API keys are saved for this device only (`WhenUnlockedThisDeviceOnly`), so they no longer travel in a backup to another device.
 - For developers: the platform-neutral code moved to `Sources/PassageCore`, ready for an iPad app ([ADR 0001](docs/adr/0001-passage-core.md)). `scripts/check-core.sh` checks that it builds on its own; `spec/` describes the formats every Passage app shares, and `scripts/golden.sh` runs the golden tests on the sample library.
 
 ## 0.4.3

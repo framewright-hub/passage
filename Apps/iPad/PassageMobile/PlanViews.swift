@@ -88,7 +88,7 @@ struct ReadingList: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden).background(look.content(scheme))
-        .overlay { if papers.isEmpty { Text("Papers you add show up here with a status and a due date.").foregroundStyle(.secondary).padding() } }
+        .overlay { if papers.isEmpty { Text("Papers you add show up here with a status and a due date.").muted().padding() } }
         .navigationTitle("Reading List")
     }
 
@@ -108,7 +108,7 @@ struct ReadingList: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(d.title).font(look.ui(15, .semibold)).lineLimit(2)
-                    Text(d.byline).font(look.ui(13)).foregroundStyle(.secondary)
+                    Text(d.byline).font(look.ui(13)).muted()
                 }
                 Spacer(minLength: 8)
                 DueLabel(entry: study.entry(d.citekey))
@@ -153,7 +153,7 @@ struct MatrixList: View {
         return Button { model.choose(d) } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(d.title).font(look.ui(15, .semibold)).lineLimit(2)
-                Text(d.byline).font(look.ui(13)).foregroundStyle(.secondary)
+                Text(d.byline).font(look.ui(13)).muted()
                 Group {
                     if !e.findings.isEmpty { Text("Findings: " + e.findings).lineLimit(2) }
                     else if !e.method.isEmpty || !e.sample.isEmpty { Text([e.sample, e.method].filter { !$0.isEmpty }.joined(separator: " · ")).lineLimit(2) }
@@ -190,19 +190,19 @@ struct MatrixDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(doc.title).font(look.ui(20, .semibold)).fixedSize(horizontal: false, vertical: true)
-                Text(MobileLibrary.citation(doc)).font(look.ui(15)).foregroundStyle(.secondary)
+                Text(MobileLibrary.citation(doc)).font(look.ui(15)).muted()
                 HStack(spacing: 10) {
                     Button { assistant.fillMatrix(doc, library: library) } label: { Label("Fill with AI", systemImage: "sparkles") }
                         .buttonStyle(.bordered)
                         .disabled(!assistant.isOn || assistant.filling.contains(doc.citekey))
                     if assistant.filling.contains(doc.citekey) { ProgressView() }
                     if !assistant.isOn {
-                        Text("Turn on the AI helper in Settings.").font(.caption).foregroundStyle(.secondary)
+                        Text("Turn on the AI helper in Settings.").font(.caption).muted()
                     } else if study.entry(doc.citekey).aiFilled {
                         Text("Proposed by the AI helper from the paper's passages; check it before you rely on it.").font(.caption).foregroundStyle(.orange)
                     }
                 }
-                if !assistant.status.isEmpty && !assistant.busy { Text(assistant.status).font(.caption).foregroundStyle(.secondary) }
+                if !assistant.status.isEmpty && !assistant.busy { Text(assistant.status).font(.caption).muted() }
                 field("Sample", "Who and how many: participants, cases, documents or data set.", \.sample)
                 field("Method", "Design and measures.", \.method)
                 field("Findings", "The main results.", \.findings)
@@ -219,7 +219,7 @@ struct MatrixDetail: View {
     private func field(_ title: String, _ hint: String, _ path: WritableKeyPath<StudyEntry, String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.headline)
-            Text(hint).font(.caption).foregroundStyle(.secondary)
+            Text(hint).font(.caption).muted()
             TextEditor(text: Binding(get: { study.entry(doc.citekey)[keyPath: path] },
                                      set: { study.setField(doc.citekey, path, $0) }))
                 .font(look.reading(16))
@@ -506,8 +506,11 @@ struct DashboardColumn: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title).font(Theme.serif(19)).foregroundStyle(look.text(scheme)).accessibilityAddTraits(.isHeader)
             Spacer()
-            Button(link, action: action).font(look.ui(14, .semibold)).foregroundStyle(look.accentText(scheme))
-                .frame(minHeight: 44)
+            // "All" is about 20 pt wide; the target stays 44 by 44
+            Button(action: action) {
+                Text(link).frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
+            }
+            .font(look.ui(14, .semibold)).foregroundStyle(look.accentText(scheme))
         }
     }
 
