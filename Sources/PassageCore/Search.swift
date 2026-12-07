@@ -121,7 +121,8 @@ final class Searcher {
                     1, matrix, Int32(embedder.dim), q, 1, 0, &scores, 1)
         var best: [Int64: Float] = [:]
         for (i, c) in rowChunk.enumerated() where scores[i] > (best[c] ?? -2) { best[c] = scores[i] }
-        return best.sorted { $0.value > $1.value }.prefix(limit).map { ($0.key, Double($0.value)) }
+        // equal scores: the passage indexed first comes first, so results do not change between runs
+        return best.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(limit).map { ($0.key, Double($0.value)) }
     }
 
     /// Keyword search with BM25 ranking over stemmed words (any word may match).
@@ -156,7 +157,9 @@ final class Searcher {
         var fused: [Int64: Double] = [:]
         for (rank, (id, _)) in try vector(query, limit: 100).enumerated() { fused[id, default: 0] += 1 / (k + Double(rank + 1)) }
         for (rank, (id, _)) in try keyword(query, limit: 100).enumerated() { fused[id, default: 0] += 1 / (k + Double(rank + 1)) }
-        return fused.sorted { $0.value > $1.value }.prefix(limit).map { ($0.key, $0.value) }
+        // equal fused scores are common (first in one list and second in the other, and the other way round):
+        // the passage indexed first comes first, so results do not change between runs
+        return fused.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(limit).map { ($0.key, $0.value) }
     }
 
     func search(_ query: String, mode: String, limit: Int) throws -> [Hit] {

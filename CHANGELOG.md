@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Search: results with the same score now always come in the same order. Before, their order could change from one search to the next.
+- For developers: the platform-neutral code moved to `Sources/PassageCore`, ready for an iPad app ([ADR 0001](docs/adr/0001-passage-core.md)). `scripts/check-core.sh` checks that it builds on its own; `spec/` describes the formats every Passage app shares, and `scripts/golden.sh` runs the golden tests on the sample library.
+
 ## 0.4.3
 
 - Highlights: fixes the layout of 0.4.2, where the sidebar and the buttons could be pushed out of the window. The PDF preview is now as tall as the window leaves room for and scrolls with the card.

@@ -38,6 +38,18 @@ build/app.noindex/Passage.app/Contents/MacOS/Passage apa-selftest
 build/app.noindex/Passage.app/Contents/MacOS/Passage security-selftest
 ```
 
+```bash
+./scripts/check-core.sh
+```
+
+```bash
+./scripts/golden.sh
+```
+
+`Sources/PassageCore` is shared with the iPad app, so it must not import AppKit, SwiftUI or anything from
+`Sources/passage`; `check-core.sh` checks that. `golden.sh` compares search, checks and the reference export
+on the sample library with `spec/golden/expected.json`. See [spec/README.md](spec/README.md).
+
 To report a security problem, see [SECURITY.md](SECURITY.md).
 
 The app can open on a given screen, which helps to show a visual change in a pull request:

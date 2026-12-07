@@ -1,0 +1,597 @@
+{
+  "search": [
+    {
+      "query": "are confident witnesses usually right",
+      "top": [
+        {
+          "citekey": "ortega2023confidence",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Ortega et al., 2023, p. 1)"
+        },
+        {
+          "citekey": "ortega2023confidence",
+          "page": "2",
+          "kind": "text",
+          "citation": "(Ortega et al., 2023, p. 2)"
+        },
+        {
+          "citekey": "ortega2023confidence",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Ortega et al., 2023, p. 1)"
+        }
+      ],
+      "best_starts": "The relation weakened sharply when officers knew which lineu"
+    },
+    {
+      "query": "does it matter if the officer knows who the suspect is",
+      "top": [
+        {
+          "citekey": "ortega2023confidence",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Ortega et al., 2023, p. 1)"
+        },
+        {
+          "citekey": "ortega2023confidence",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Ortega et al., 2023, p. 1)"
+        },
+        {
+          "citekey": "rossi2021bias",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Rossi & Tanaka, 2021, p. 1)"
+        }
+      ],
+      "best_starts": "When the suspect was independently known to be guilty or inn"
+    },
+    {
+      "query": "showing lineup members one at a time instead of all together",
+      "top": [
+        {
+          "citekey": "ortega2023lineup",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Ortega et al., 2023, p. 1)"
+        },
+        {
+          "citekey": "ortega2023lineup",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Ortega et al., 2023, p. 1)"
+        },
+        {
+          "citekey": "ortega2023lineup",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Ortega et al., 2023, p. 1)"
+        }
+      ],
+      "best_starts": "Whitfield Abstract A lineup can show all faces at once or on"
+    },
+    {
+      "query": "picking an innocent filler from a lineup",
+      "top": [
+        {
+          "citekey": "ortega2023lineup",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Ortega et al., 2023, p. 1)"
+        },
+        {
+          "citekey": "ortega2023lineup",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Ortega et al., 2023, p. 1)"
+        },
+        {
+          "citekey": "ortega2023lineup",
+          "page": "1",
+          "kind": "highlight",
+          "citation": "(Ortega et al., 2023, p. 1)"
+        }
+      ],
+      "best_starts": "Witnesses picked a known innocent filler in 12 percent of se"
+    },
+    {
+      "query": "jurors do not understand what the judge tells them about eyewitnesses",
+      "top": [
+        {
+          "citekey": "chen2019instructions",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Chen & Okafor, 2019, p. 1)"
+        },
+        {
+          "citekey": "chen2019instructions",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Chen & Okafor, 2019, p. 1)"
+        },
+        {
+          "citekey": "chen2019instructions",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Chen & Okafor, 2019, p. 1)"
+        }
+      ],
+      "best_starts": "Passage Sample Journal of Forensic Psychology, 2019 · Fictio"
+    },
+    {
+      "query": "teenagers do not really understand their right to remain silent",
+      "top": [
+        {
+          "citekey": "mbeki2022juvenile",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Mbeki et al., 2022, p. 1)"
+        },
+        {
+          "citekey": "mbeki2022juvenile",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Mbeki et al., 2022, p. 1)"
+        },
+        {
+          "citekey": "mbeki2022juvenile",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Mbeki et al., 2022, p. 1)"
+        }
+      ],
+      "best_starts": "Alvarez, Martin B. Hughes Abstract Adolescents are asked to "
+    },
+    {
+      "query": "young people waiving their rights during police questioning",
+      "top": [
+        {
+          "citekey": "mbeki2022juvenile",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Mbeki et al., 2022, p. 1)"
+        },
+        {
+          "citekey": "mbeki2022juvenile",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Mbeki et al., 2022, p. 1)"
+        },
+        {
+          "citekey": "mbeki2022juvenile",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Mbeki et al., 2022, p. 1)"
+        }
+      ],
+      "best_starts": "Alvarez, Martin B. Hughes Abstract Adolescents are asked to "
+    },
+    {
+      "query": "the interrogator plays down how serious the crime is",
+      "top": [
+        {
+          "citekey": "haddad2022competency",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Haddad & Kowalczyk, 2022, p. 1)"
+        },
+        {
+          "citekey": "nakamura2020interrogation",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Nakamura & Ellison, 2020, p. 1)"
+        },
+        {
+          "citekey": "lindqvist2021malingering",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Lindqvist et al., 2021, p. 1)"
+        }
+      ],
+      "best_starts": "Yet a defendant may know that a prosecutor tries to prove gu"
+    },
+    {
+      "query": "innocent people confessing in a lab experiment",
+      "top": [
+        {
+          "citekey": "nakamura2020interrogation",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Nakamura & Ellison, 2020, p. 1)"
+        },
+        {
+          "citekey": "nakamura2020interrogation",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Nakamura & Ellison, 2020, p. 1)"
+        },
+        {
+          "citekey": "rossi2021bias",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Rossi & Tanaka, 2021, p. 1)"
+        }
+      ],
+      "best_starts": "The outcome was a signed admission. Results Among guilty par"
+    },
+    {
+      "query": "can people fake psychiatric symptoms convincingly",
+      "top": [
+        {
+          "citekey": "lindqvist2021malingering",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Lindqvist et al., 2021, p. 1)"
+        },
+        {
+          "citekey": "lindqvist2021malingering",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Lindqvist et al., 2021, p. 1)"
+        },
+        {
+          "citekey": "lindqvist2021malingering",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Lindqvist et al., 2021, p. 1)"
+        }
+      ],
+      "best_starts": "Passage Sample Journal of Forensic Psychology, 2021 · Fictio"
+    },
+    {
+      "query": "combining several tests to detect feigning",
+      "top": [
+        {
+          "citekey": "lindqvist2021malingering",
+          "page": "2",
+          "kind": "text",
+          "citation": "(Lindqvist et al., 2021, p. 2)"
+        },
+        {
+          "citekey": "note:Dissertation ideas",
+          "page": null,
+          "kind": "md",
+          "citation": "[your note]"
+        },
+        {
+          "citekey": "lindqvist2021malingering",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Lindqvist et al., 2021, p. 1)"
+        }
+      ],
+      "best_starts": "Passage Sample Journal of Forensic Psychology, 2021 · Fictio"
+    },
+    {
+      "query": "predicting violence in forensic hospital patients",
+      "top": [
+        {
+          "citekey": "abebe2024risk",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Abebe et al., 2024, p. 1)"
+        },
+        {
+          "citekey": "abebe2024risk",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Abebe et al., 2024, p. 1)"
+        },
+        {
+          "citekey": "abebe2024risk",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Abebe et al., 2024, p. 1)"
+        }
+      ],
+      "best_starts": "Predictive validity of structured professional judgment for "
+    },
+    {
+      "query": "structured professional judgment versus actuarial tools",
+      "top": [
+        {
+          "citekey": "abebe2024risk",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Abebe et al., 2024, p. 1)"
+        },
+        {
+          "citekey": "abebe2024risk",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Abebe et al., 2024, p. 1)"
+        },
+        {
+          "citekey": "abebe2024risk",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Abebe et al., 2024, p. 1)"
+        }
+      ],
+      "best_starts": "Predictive validity of structured professional judgment for "
+    },
+    {
+      "query": "is the defendant able to understand the trial",
+      "top": [
+        {
+          "citekey": "haddad2022competency",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Haddad & Kowalczyk, 2022, p. 1)"
+        },
+        {
+          "citekey": "haddad2022competency",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Haddad & Kowalczyk, 2022, p. 1)"
+        },
+        {
+          "citekey": "haddad2022competency",
+          "page": "2",
+          "kind": "text",
+          "citation": "(Haddad & Kowalczyk, 2022, p. 2)"
+        }
+      ],
+      "best_starts": "Passage Sample Journal of Forensic Psychology, 2022 · Fictio"
+    },
+    {
+      "query": "rational understanding of court proceedings",
+      "top": [
+        {
+          "citekey": "haddad2022competency",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Haddad & Kowalczyk, 2022, p. 1)"
+        },
+        {
+          "citekey": "haddad2022competency",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Haddad & Kowalczyk, 2022, p. 1)"
+        },
+        {
+          "citekey": "haddad2022competency",
+          "page": "2",
+          "kind": "text",
+          "citation": "(Haddad & Kowalczyk, 2022, p. 2)"
+        }
+      ],
+      "best_starts": "Passage Sample Journal of Forensic Psychology, 2022 · Fictio"
+    },
+    {
+      "query": "forensic examiners are influenced by case information they should not know",
+      "top": [
+        {
+          "citekey": "rossi2021bias",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Rossi & Tanaka, 2021, p. 1)"
+        },
+        {
+          "citekey": "rossi2021bias",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Rossi & Tanaka, 2021, p. 1)"
+        },
+        {
+          "citekey": "haddad2022competency",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Haddad & Kowalczyk, 2022, p. 1)"
+        }
+      ],
+      "best_starts": "Contextual information and the judgments of forensic examine"
+    },
+    {
+      "query": "fingerprint experts change their mind with context",
+      "top": [
+        {
+          "citekey": "note:Dissertation ideas",
+          "page": null,
+          "kind": "md",
+          "citation": "[your note]"
+        },
+        {
+          "citekey": "rossi2021bias",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Rossi & Tanaka, 2021, p. 1)"
+        },
+        {
+          "citekey": "rossi2021bias",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Rossi & Tanaka, 2021, p. 1)"
+        }
+      ],
+      "best_starts": "Dissertation ideas, sample notes for Passage.\nWorking title:"
+    },
+    {
+      "query": "why nobody believes a true alibi",
+      "top": [
+        {
+          "citekey": "kowalczyk2020alibi",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Kowalczyk & Haddad, 2020, p. 1)"
+        },
+        {
+          "citekey": "kowalczyk2020alibi",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Kowalczyk & Haddad, 2020, p. 1)"
+        },
+        {
+          "citekey": "kowalczyk2020alibi",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Kowalczyk & Haddad, 2020, p. 1)"
+        }
+      ],
+      "best_starts": "Why honest alibis are rarely believed Peter T. Kowalczyk, Mi"
+    },
+    {
+      "query": "innocent people cannot prove where they were on an ordinary afternoon",
+      "top": [
+        {
+          "citekey": "kowalczyk2020alibi",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Kowalczyk & Haddad, 2020, p. 1)"
+        },
+        {
+          "citekey": "kowalczyk2020alibi",
+          "page": "1",
+          "kind": "highlight",
+          "citation": "(Kowalczyk & Haddad, 2020, p. 1)"
+        },
+        {
+          "citekey": "kowalczyk2020alibi",
+          "page": "1",
+          "kind": "text",
+          "citation": "(Kowalczyk & Haddad, 2020, p. 1)"
+        }
+      ],
+      "best_starts": "Why honest alibis are rarely believed Peter T. Kowalczyk, Mi"
+    },
+    {
+      "query": "what my supervisor said about the dissertation timeline",
+      "top": [
+        {
+          "citekey": "note:Dissertation ideas",
+          "page": null,
+          "kind": "md",
+          "citation": "[your note]"
+        },
+        {
+          "citekey": "note:Seminar notes - eyewitness and confessions",
+          "page": null,
+          "kind": "md",
+          "citation": "[your note]"
+        },
+        {
+          "citekey": "abebe2024risk",
+          "page": "2",
+          "kind": "text",
+          "citation": "(Abebe et al., 2024, p. 2)"
+        }
+      ],
+      "best_starts": "Dissertation ideas, sample notes for Passage.\nWorking title:"
+    }
+  ],
+  "check": {
+    "Sample paper - procedure and evidence": [
+      "OK   Ready to hand in | 5 works cited, all references complete, all quotes match.",
+      "OK   Quote verified | “high-confidence initial identifications were correct in 91 p…” matches the source word for word, page 1. | at: high-confidence initial identifications were corre"
+    ],
+    "Sample review - what jurors are told (find the 3 mistakes)": [
+      "FIX  Unknown citation @smith2020jurors | No work in your library or .bib files has this key. | at: @smith2020jurors",
+      "FIX  Quote differs from the source | “answered 81 percent of comprehension questions correctly” was not found word for word. | at: answered 81 percent of comprehension questions cor",
+      "OK   Quote verified | “witnesses picked a known innocent filler in 12 percent of se…” matches the source word for word, page 1. | at: witnesses picked a known innocent filler in 12 per"
+    ]
+  },
+  "bibtex": [
+    "@article{abebe2024risk,",
+    "  author = {Abebe, Hana T. and Moreau, Julien F. and Patel, Riya S.},",
+    "  title = {{Predictive validity of structured professional judgment for violence in forensic inpatients}},",
+    "  journal = {Passage Sample Journal of Forensic Psychology},",
+    "  year = {2024},",
+    "  volume = {5},",
+    "  number = {1},",
+    "  pages = {1--2},",
+    "  doi = {10.5555/passage.sample.2024.001}",
+    "}",
+    "@article{chen2019instructions,",
+    "  author = {Chen, Wei L. and Okafor, Daniel N.},",
+    "  title = {{Do jurors understand instructions about eyewitness evidence?}},",
+    "  journal = {Passage Sample Journal of Forensic Psychology},",
+    "  year = {2019},",
+    "  volume = {1},",
+    "  number = {3},",
+    "  pages = {1--2},",
+    "  doi = {10.5555/passage.sample.2019.140}",
+    "}",
+    "@article{haddad2022competency,",
+    "  author = {Haddad, Miriam A. and Kowalczyk, Peter T.},",
+    "  title = {{Rational understanding in competency to stand trial evaluations}},",
+    "  journal = {Passage Sample Journal of Forensic Psychology},",
+    "  year = {2022},",
+    "  volume = {3},",
+    "  number = {1},",
+    "  pages = {1--2},",
+    "  doi = {10.5555/passage.sample.2022.022}",
+    "}",
+    "@article{kowalczyk2020alibi,",
+    "  author = {Kowalczyk, Peter T. and Haddad, Miriam A.},",
+    "  title = {{Why honest alibis are rarely believed}},",
+    "  journal = {Passage Sample Journal of Forensic Psychology},",
+    "  year = {2020},",
+    "  volume = {1},",
+    "  number = {4},",
+    "  pages = {1--2},",
+    "  doi = {10.5555/passage.sample.2020.210}",
+    "}",
+    "@article{lindqvist2021malingering,",
+    "  author = {Lindqvist, Anna E. and Mbeki, Thabo R. and Sørensen, Ida K. and Clarke, Joseph D.},",
+    "  title = {{Converging evidence in the assessment of feigned psychiatric symptoms}},",
+    "  journal = {Passage Sample Journal of Forensic Psychology},",
+    "  year = {2021},",
+    "  volume = {2},",
+    "  number = {3},",
+    "  pages = {1--2},",
+    "  doi = {10.5555/passage.sample.2021.145}",
+    "}",
+    "@article{mbeki2022juvenile,",
+    "  author = {Mbeki, Thabo R. and Alvarez, Sofia C. and Hughes, Martin B.},",
+    "  title = {{Comprehension of interrogation rights among adolescents aged 12 to 17}},",
+    "  journal = {Passage Sample Journal of Forensic Psychology},",
+    "  year = {2022},",
+    "  volume = {3},",
+    "  number = {2},",
+    "  pages = {1--2},",
+    "  doi = {10.5555/passage.sample.2022.077}",
+    "}",
+    "@article{nakamura2020interrogation,",
+    "  author = {Nakamura, Kenji and Ellison, Grace P.},",
+    "  title = {{Minimization tactics and false confessions in a laboratory paradigm}},",
+    "  journal = {Passage Sample Journal of Forensic Psychology},",
+    "  year = {2020},",
+    "  volume = {1},",
+    "  number = {2},",
+    "  pages = {1--2},",
+    "  doi = {10.5555/passage.sample.2020.077}",
+    "}",
+    "@article{ortega2023confidence,",
+    "  author = {Ortega, Lucia M. and Brandt, Samuel K. and Whitfield, Nora J.},",
+    "  title = {{Initial confidence and accuracy in police lineups: A field replication}},",
+    "  journal = {Passage Sample Journal of Forensic Psychology},",
+    "  year = {2023},",
+    "  volume = {4},",
+    "  number = {2},",
+    "  pages = {1--2},",
+    "  doi = {10.5555/passage.sample.2023.101}",
+    "}",
+    "@article{ortega2023lineup,",
+    "  author = {Ortega, Lucia M. and Brandt, Samuel K. and Whitfield, Nora J.},",
+    "  title = {{Sequential and simultaneous lineups in three police departments}},",
+    "  journal = {Passage Sample Journal of Forensic Psychology},",
+    "  year = {2023},",
+    "  volume = {4},",
+    "  number = {4},",
+    "  pages = {1--2},",
+    "  doi = {10.5555/passage.sample.2023.233}",
+    "}",
+    "@article{rossi2021bias,",
+    "  author = {Rossi, Elena G. and Tanaka, Hiro},",
+    "  title = {{Contextual information and the judgments of forensic examiners}},",
+    "  journal = {Passage Sample Journal of Forensic Psychology},",
+    "  year = {2021},",
+    "  volume = {2},",
+    "  number = {4},",
+    "  pages = {1--2},",
+    "  doi = {10.5555/passage.sample.2021.201}",
+    "}"
+  ]
+}

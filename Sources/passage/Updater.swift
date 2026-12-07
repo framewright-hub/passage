@@ -3,7 +3,6 @@ import CryptoKit
 import Security
 import SwiftUI
 
-let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "dev"
 
 /// A release found on GitHub.
 struct ReleaseInfo {

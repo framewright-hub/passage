@@ -2,9 +2,19 @@ import Foundation
 import PDFKit
 import NaturalLanguage
 import Vision
+#if canImport(AppKit)
 import AppKit
+#else
+import UIKit
+#endif
 
 enum Extract {
+    #if canImport(AppKit)
+    static func point(_ v: NSValue) -> CGPoint { v.pointValue }
+    #else
+    static func point(_ v: NSValue) -> CGPoint { v.cgPointValue }
+    #endif
+
     /// Lines that start the reference list; text after them is not indexed.
     static let referenceHeadings: Set<String> = ["references", "bibliography", "works cited", "literature cited", "reference list"]
 
@@ -60,10 +70,14 @@ enum Extract {
     static func render(_ page: PDFPage) -> CGImage? {
         let box = page.bounds(for: .mediaBox)
         let scale = min(200.0 / 72.0, 3000.0 / max(box.width, box.height, 1))
-        let size = NSSize(width: box.width * scale, height: box.height * scale)
+        let size = CGSize(width: box.width * scale, height: box.height * scale)
         let img = page.thumbnail(of: size, for: .mediaBox)
-        var rect = NSRect(origin: .zero, size: size)
+        #if canImport(AppKit)
+        var rect = CGRect(origin: .zero, size: size)
         return img.cgImage(forProposedRect: &rect, context: nil, hints: nil)
+        #else
+        return img.cgImage
+        #endif
     }
 
     /// Apple Vision text recognition, on this Mac only. Lines come back in Vision's reading order.
@@ -146,7 +160,7 @@ enum Extract {
     /// Text under a highlight. Highlights over several lines carry one quadrilateral per line (relative to the
     /// annotation's origin); reading each line on its own avoids picking up text outside the marked part.
     static func highlightedText(_ a: PDFAnnotation, on page: PDFPage) -> String {
-        let q = (a.quadrilateralPoints ?? []).compactMap { ($0 as? NSValue)?.pointValue }
+        let q = (a.quadrilateralPoints ?? []).compactMap { ($0 as? NSValue).map(Extract.point) }
         guard q.count >= 4, q.count % 4 == 0 else { return page.selection(for: a.bounds)?.string ?? "" }
         var parts: [String] = []
         for i in stride(from: 0, to: q.count, by: 4) {
@@ -172,10 +186,15 @@ enum Extract {
     /// Plain text of a Word (.docx, .doc), RTF or OpenDocument file, read by macOS's own text system
     /// (no helper process, so it also works in the App Sandbox).
     static func wordText(at url: URL) -> String? {
+        #if os(macOS)
         let types: [String: NSAttributedString.DocumentType] = ["docx": .officeOpenXML, "doc": .docFormat, "rtf": .rtf, "odt": .openDocument]
         var opts: [NSAttributedString.DocumentReadingOptionKey: Any] = [:]
         if let t = types[url.pathExtension.lowercased()] { opts[.documentType] = t }
         return (try? NSAttributedString(url: url, options: opts, documentAttributes: nil))?.string
+        #else
+        // iPadOS has no Word reader in its text system; a .docx reader of Passage's own comes with the iPad app (M3).
+        return nil
+        #endif
     }
 
     /// Notes from Word, RTF, OpenDocument or plain text: paragraphs grouped into passages of

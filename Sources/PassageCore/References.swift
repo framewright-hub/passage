@@ -1,5 +1,4 @@
 import Foundation
-import AppKit
 
 /// Full bibliographic data for one work, enough for an APA 7 reference list entry.
 struct RefMeta: Codable, Hashable {

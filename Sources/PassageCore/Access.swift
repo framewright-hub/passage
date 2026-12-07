@@ -7,7 +7,7 @@ enum Access {
     private static var open: [String: URL] = [:]
 
     static func remember(_ url: URL, key: String) {
-        let data = (try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil))
+        let data = (try? url.bookmarkData(options: Platform.bookmarkCreation, includingResourceValuesForKeys: nil, relativeTo: nil))
             ?? (try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil))
         UserDefaults.standard.set(data, forKey: "bookmark.\(key)")
         start(url, key: key)
@@ -17,7 +17,7 @@ enum Access {
     static func restore(_ key: String) -> URL? {
         guard let data = UserDefaults.standard.data(forKey: "bookmark.\(key)") else { return nil }
         var stale = false
-        let url = (try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale))
+        let url = (try? URL(resolvingBookmarkData: data, options: Platform.bookmarkResolution, relativeTo: nil, bookmarkDataIsStale: &stale))
             ?? (try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale))
         guard let url else { return nil }
         start(url, key: key)
