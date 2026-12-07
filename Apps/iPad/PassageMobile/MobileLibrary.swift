@@ -100,6 +100,7 @@ final class MobileLibrary: ObservableObject {
         guard let model = Self.modelDir else { problem = "The search model is missing from this build."; return }
         let pdfs = folders[.pdfs], notes = folders[.notes], path = indexPath
         indexing = (0, 0); status = "Reading your papers"
+        let skippedWord = Self.wordNotesSkipped(in: notes)
         work.async { [weak self] in
             do {
                 let store = try self?.store ?? Store(path: path)
@@ -116,7 +117,11 @@ final class MobileLibrary: ObservableObject {
                     guard let self else { return }
                     self.docs = docs; self.counts = (c.docs, c.chunks)
                     self.indexing = nil; self.problem = nil
-                    self.status = stats.failed > 0 ? "\(stats.failed) files could not be read" : "Index on this iPad, up to date"
+                    let failed = max(0, stats.failed - skippedWord)
+                    var parts: [String] = []
+                    if failed > 0 { parts.append("\(failed) files could not be read") }
+                    if skippedWord > 0 { parts.append("\(skippedWord) Word notes are not read on iPad yet") }
+                    self.status = parts.isEmpty ? "Index on this iPad, up to date" : parts.joined(separator: ". ")
                     if self.pendingIndex { self.pendingIndex = false; self.update() }
                 }
             } catch {
@@ -127,6 +132,20 @@ final class MobileLibrary: ObservableObject {
                 }
             }
         }
+    }
+
+    /// Word, RTF and OpenDocument notes: iPadOS has no reader for them in its text system, so the core skips them
+    /// there (Extract.wordText) until Passage has its own. Counted so the status can say why.
+    nonisolated static func wordNotesSkipped(in notes: URL?) -> Int {
+        #if os(iOS)
+        guard let notes, let e = FileManager.default.enumerator(at: notes, includingPropertiesForKeys: nil,
+                                                                 options: [.skipsHiddenFiles]) else { return 0 }
+        return e.compactMap { $0 as? URL }.filter {
+            Extract.wordExtensions.contains($0.pathExtension.lowercased()) && !$0.lastPathComponent.hasPrefix("~$")
+        }.count
+        #else
+        return 0
+        #endif
     }
 
     // MARK: Search

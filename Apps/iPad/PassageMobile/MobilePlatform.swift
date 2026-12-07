@@ -17,6 +17,9 @@ struct PDFPageView: UIViewRepresentable {
     let pageIndex: Int?
     let passage: String?
 
+    final class Coordinator { var key = "" }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeUIView(context: Context) -> PDFView {
         let v = PDFView()
         v.autoScales = true
@@ -27,7 +30,11 @@ struct PDFPageView: UIViewRepresentable {
     }
 
     func updateUIView(_ v: PDFView, context: Context) {
-        if v.document?.documentURL != url { v.document = PDFDocument(url: url) }
+        if v.document?.documentURL != url { v.document = PDFDocument(url: url); context.coordinator.key = "" }
+        // mark and scroll only when the passage changes, not on every refresh of the view (a toast, a copy)
+        let key = "\(url.path)|\(pageIndex ?? -1)|\(passage?.prefix(60) ?? "")"
+        guard key != context.coordinator.key else { return }
+        context.coordinator.key = key
         PDFMarking.show(passage: passage, pageIndex: pageIndex, in: v)
     }
 }
@@ -67,16 +74,13 @@ enum PDFMarking {
         guard let passage, let sel = find(passage, on: page, in: doc) else { v.go(to: page); return }
         sel.color = PlatformHighlight.color
         v.highlightedSelections = [sel]
-        v.go(to: sel)
+        DispatchQueue.main.async { v.go(to: sel) }
     }
 
-    /// The passage's text on that page. Passages join hyphenated words and white space, so the search uses the
-    /// first eight words, which almost always survive as they are.
+    /// The passage on that page, found the way the Mac app finds it (PassageLocator: line-end hyphens joined,
+    /// spacing collapsed), because PDFKit's findString does not match across line breaks.
     static func find(_ passage: String, on page: PDFPage, in doc: PDFDocument) -> PDFSelection? {
-        let words = passage.split(whereSeparator: { $0.isWhitespace }).prefix(8).joined(separator: " ")
-        guard !words.isEmpty else { return nil }
-        let hits = doc.findString(words, withOptions: [.caseInsensitive])
-        return hits.first { $0.pages.contains(page) }
+        PassageLocator.selection(on: page, for: passage)
     }
 }
 

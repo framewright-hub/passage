@@ -37,14 +37,18 @@ struct ResultsColumn: View {
                 ForEach([("all", "All"), ("papers", "Papers"), ("highlights", "Highlights"), ("notes", "Notes")], id: \.0) { key, label in
                     Button(label) { model.filter = key }
                         .font(.subheadline.weight(model.filter == key ? .semibold : .regular))
-                        .padding(.horizontal, 14).frame(minHeight: 44)
+                        .lineLimit(1).fixedSize()
+                        .padding(.horizontal, 12).frame(minHeight: 44)
                         .background(Capsule().fill(model.filter == key ? Theme.selection(scheme) : .clear))
                         .overlay(Capsule().strokeBorder(model.filter == key ? Theme.indigo : Color.secondary.opacity(0.4)))
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(model.filter == key ? .isSelected : [])
                 }
-                Spacer()
-                if model.searched { Text("\(model.results.count) results").font(.footnote).foregroundStyle(Theme.secondaryText(scheme)) }
+                Spacer(minLength: 0)
+                if model.searched {
+                    Text("\(model.results.count)").font(.footnote).monospacedDigit().foregroundStyle(Theme.secondaryText(scheme))
+                        .accessibilityLabel("\(model.results.count) results")
+                }
             }
 
             if model.results.isEmpty {
@@ -166,8 +170,8 @@ struct PassageCard: View {
             .fixedSize(horizontal: false, vertical: true)
             Text(MobileLibrary.citation(hit, narrative: true)).font(.subheadline.weight(.semibold))
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { buttons }
-                VStack(alignment: .leading, spacing: 8) { buttons }
+                HStack(spacing: 8) { primary; secondary }
+                VStack(alignment: .leading, spacing: 8) { primary; HStack(spacing: 8) { secondary } }
             }
             Text("Drag the quote into your paper, or press and hold a result for more formats.")
                 .font(.footnote).foregroundStyle(Theme.secondaryText(scheme))
@@ -178,9 +182,12 @@ struct PassageCard: View {
         .draggable(MobileLibrary.text(hit, mode: .quote))
     }
 
-    @ViewBuilder private var buttons: some View {
+    private var primary: some View {
         Button("Copy Quote and Citation") { model.show(library.copy(hit, mode: .quote)) }
             .buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: [])
+    }
+
+    @ViewBuilder private var secondary: some View {
         Button("Citation") { model.show(library.copy(hit, mode: .citation)) }
             .buttonStyle(.bordered).keyboardShortcut(.return, modifiers: .command)
         if !MobileLibrary.isNote(hit) {

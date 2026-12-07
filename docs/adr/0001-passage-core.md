@@ -75,6 +75,7 @@ consumer appears or when the check script misses a regression.
 
 1. [x] Move the core, add `Platform.swift`, `check-core.sh`, `spec/` and `golden.sh`.
 2. [x] Compare the Mac build with 0.4.3: selftests, search, check, render, LaTeX and BibTeX on the sample library.
-3. [ ] With Xcode installed: run `check-core.sh` for iPadOS and fix what it reports.
+3. [x] With Xcode installed: run `check-core.sh` for iPadOS and fix what it reports (it passed without changes).
 4. [ ] Add `check-core.sh` and `golden.sh` to CI.
 5. [ ] A `.docx` reader in the core for iPadOS and Android parity.
+6. [x] `PassageLocator` (finding a passage on a PDF page) moved into the core, so the iPad marks passages as the Mac does.

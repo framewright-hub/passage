@@ -71,6 +71,7 @@ struct IndexStatus: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.05)))
+        .background(Theme.sidebar(scheme))   // opaque, so the list does not show through when the keyboard is up
         .accessibilityElement(children: .combine)
     }
 }

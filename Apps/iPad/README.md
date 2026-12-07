@@ -8,9 +8,11 @@ with the views in `PassageMobile/`. The design is in [DESIGN.md](DESIGN.md).
 | Part | State |
 |---|---|
 | Library model (folders, index on the device, search, copy, Copied) | Done; runs on macOS against the golden queries (`./scripts/check-ipad.sh --run`, 20 of 20) |
-| Views: setup, sidebar, search, results, passage card, PDF page, documents, Copied, Settings | Written; typechecked against the macOS SDK with stand-ins for UIKit |
-| Build and run on iPad or the iOS Simulator | Not yet: needs Xcode, which is not installed on the build Mac |
-| Word notes (.docx) | Skipped on iPad until Passage has its own reader |
+| Views: setup, sidebar, search, results, passage card, PDF page, documents, Copied, Settings | Built with Xcode 27.2 and run in the iPad (A16) simulator, iOS 27.2, portrait and landscape |
+| Flow in the simulator | Sample library indexed on the device (12 documents, 115 passages, the scanned paper read with text recognition), search, passage marked on its page, copy as on the Mac, Copied kept across launches |
+| Real iPad | Not yet tried |
+| Word notes (.docx) | Skipped on iPad until Passage has its own reader; the status line says so |
+| Index paths | The index keeps absolute paths. The app's container path changes when the app is reinstalled or updated, so the library is read again then |
 | Reading list, matrix, dashboard, drafts, reminders, AI helper | Later milestones (M5, M6) |
 
 ## Checks
