@@ -209,6 +209,61 @@ do {
         expect("page labels that are not numbers are not judged", Checker.pageProblem("9", labels: ["i", "ii"]) == nil)
         print("\(ok)/\(cases.count + 2 + extra) passed")
 
+    case "comfort-selftest":   // checks the 0.7 features that need no window: year filter, excluded folders, shortcut, context
+        var passed = 0, failed = 0
+        func check(_ name: String, _ ok: Bool) { print(ok ? "ok   " : "FAIL ", name); if ok { passed += 1 } else { failed += 1 } }
+        func hit(_ kind: String, _ key: String, _ year: String?) -> Hit {
+            Hit(chunkID: 1, score: 0, kind: kind, text: "t", comment: nil, pageLabel: "1", pageIndex: 0, title: "T", authors: ["A"], year: year, citekey: key, path: "/x.pdf")
+        }
+        let paper = hit("text", "a2015x", "2015"), mark = hit("highlight", "a2015x", "2015"), note = hit("text", "note:n", nil), old = hit("text", "b1999y", "1999"), undated = hit("text", "c", nil)
+        check("filter: inactive keeps everything", HitFilter().apply([paper, note, old]).count == 3)
+        check("filter: from 2010 drops 1999", HitFilter(fromYear: 2010).apply([paper, old]).map(\.citekey) == ["a2015x"])
+        check("filter: up to 2005 keeps only 1999", HitFilter(toYear: 2005).apply([paper, old]).map(\.citekey) == ["b1999y"])
+        check("filter: a range of one year", HitFilter(fromYear: 2015, toYear: 2015).matches(paper) && !HitFilter(fromYear: 2015, toYear: 2015).matches(old))
+        check("filter: notes pass a year range", HitFilter(fromYear: 2020).matches(note))
+        check("filter: undated work is left out of a range", !HitFilter(fromYear: 2000).matches(undated))
+        check("filter: highlights only", HitFilter(kind: "highlights").apply([paper, mark, note]).count == 1)
+        check("filter: papers exclude notes and highlights", HitFilter(kind: "papers").apply([paper, mark, note]).count == 1)
+        check("filter: notes only", HitFilter(kind: "notes").apply([paper, note]).count == 1)
+        check("filter: a year given as 2015a reads as 2015", HitFilter(fromYear: 2015, toYear: 2015).matches(hit("text", "k", "2015a")))
+        let ex = ["/Users/x/Papers/Interviews"]
+        check("exclude: the folder itself", Exclusions.isExcluded("/Users/x/Papers/Interviews", folders: ex))
+        check("exclude: a file inside", Exclusions.isExcluded("/Users/x/Papers/Interviews/a/b.pdf", folders: ex))
+        check("exclude: a sibling with the same prefix is not excluded", !Exclusions.isExcluded("/Users/x/Papers/Interviews 2/a.pdf", folders: ex))
+        check("exclude: a parent is not excluded", !Exclusions.isExcluded("/Users/x/Papers/a.pdf", folders: ex))
+        check("exclude: trailing slash and dots in the folder", Exclusions.isExcluded("/Users/x/Papers/Interviews/a.pdf", folders: ["/Users/x/Papers/../Papers/Interviews/"]))
+        check("exclude: an empty entry excludes nothing", !Exclusions.isExcluded("/a.pdf", folders: [""]))
+        check("shortcut: default is Control-Option-Space", HotKeySpec.controlOption.name == "Control-Option-Space")
+        check("shortcut: Command-Shift-Space name", HotKeySpec.commandShift.name == "Shift-Command-Space")
+        check("shortcut: Command-Space conflicts when Spotlight is on (not listed)", HotKeySpec.commandSpace.conflict(symbolic: nil) == "Spotlight")
+        check("shortcut: Command-Space is free when Spotlight is off", HotKeySpec.commandSpace.conflict(symbolic: ["64": ["enabled": false]]) == nil)
+        check("shortcut: Command-Space conflicts when Spotlight is on", HotKeySpec.commandSpace.conflict(symbolic: ["64": ["enabled": true]]) == "Spotlight")
+        check("shortcut: Control-Option-Space never conflicts", HotKeySpec.controlOption.conflict(symbolic: nil) == nil)
+        check("shortcut: no modifier is refused", !HotKeySpec(keyCode: 49, modifiers: 0).isUsable)
+        check("shortcut: survives saving", (try? JSONDecoder().decode(HotKeySpec.self, from: JSONEncoder().encode(HotKeySpec.commandSpace))) == .commandSpace)
+        // context: three passages and a highlight in one paper
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("passage-comfort-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if let store = try? Store(path: dir.appendingPathComponent("i.sqlite").path) {
+            let meta = DocMeta(source: "folder", path: "/p.pdf", key: nil, title: "P", authors: ["Lee"], year: "2020", citekey: "lee2020p", mtime: 1)
+            let chunks = [Chunk(kind: "text", pageLabel: "1", pageIndex: 0, text: "first", comment: nil, sentences: []),
+                          Chunk(kind: "text", pageLabel: "2", pageIndex: 1, text: "second", comment: nil, sentences: []),
+                          Chunk(kind: "highlight", pageLabel: "2", pageIndex: 1, text: "marked", comment: "why", sentences: []),
+                          Chunk(kind: "text", pageLabel: "3", pageIndex: 2, text: "third", comment: nil, sentences: [])]
+            try? store.write(doc: meta, chunks: chunks, vectors: [[], [], [], []])
+            let ids = (try? store.db.prepare("SELECT id FROM chunks ORDER BY id")).map { s -> [Int64] in var a: [Int64] = []; while s.step() { a.append(s.int(0)) }; return a } ?? []
+            if ids.count == 4 {
+                let c = store.context(of: ids[1])
+                check("context: passage before", c.before?.text == "first")
+                check("context: passage after skips the highlight", c.after?.text == "third")
+                check("context: highlight on the same page", c.marks.map(\.text) == ["marked"] && c.marks.first?.comment == "why")
+                check("context: first passage has nothing before", store.context(of: ids[0]).before == nil)
+            } else { check("context: test index written", false) }
+        } else { check("context: test index opened", false) }
+        try? FileManager.default.removeItem(at: dir)
+        print("\(passed)/\(passed + failed) passed")
+        if failed > 0 { exit(1) }
+
     case "security-selftest":   // checks the input handling that keeps outside data (links, PDFs, servers, AI answers) harmless
         var passed = 0, failed = 0
         func check(_ name: String, _ ok: Bool) { print(ok ? "ok   " : "FAIL ", name); if ok { passed += 1 } else { failed += 1 } }

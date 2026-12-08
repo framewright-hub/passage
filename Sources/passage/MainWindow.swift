@@ -20,6 +20,9 @@ final class MainModel: ObservableObject {
     @Published var settingsCategory: SettingsCategory? = nil
     /// all, papers, highlights, notes
     @Published var filter = "all"
+    /// publication year range (nil = open): set in the search header
+    @Published var fromYear: Int?
+    @Published var toYear: Int?
     @Published var focusSearch = 0
     private var bag = Set<AnyCancellable>()
     let lib: Library
@@ -28,6 +31,8 @@ final class MainModel: ObservableObject {
         self.lib = lib
         $query.debounce(for: .milliseconds(160), scheduler: RunLoop.main).removeDuplicates()
             .sink { [weak self] q in self?.runSearch(q) }.store(in: &bag)
+        Publishers.CombineLatest($fromYear, $toYear).dropFirst().removeDuplicates { $0 == $1 }
+            .sink { [weak self] _, _ in guard let self, !self.query.isEmpty else { return }; self.runSearch(self.query) }.store(in: &bag)
         $selectedDoc.removeDuplicates().sink { [weak self] _ in self?.docPage = nil }.store(in: &bag)
         // results found while the index was still being built are refreshed when it changes
         lib.$passageCount.removeDuplicates().dropFirst()
@@ -35,7 +40,7 @@ final class MainModel: ObservableObject {
     }
 
     func runSearch(_ q: String) {
-        lib.search(q) { [weak self] hits in
+        lib.search(q, limit: hitFilter.fromYear != nil || hitFilter.toYear != nil ? 80 : 12) { [weak self] hits in
             guard let self, q == self.query else { return }
             self.results = hits
             self.searched = q.trimmingCharacters(in: .whitespaces).count >= 3
@@ -51,14 +56,9 @@ final class MainModel: ObservableObject {
         }
     }
 
-    var shownResults: [Hit] {
-        switch filter {
-        case "papers": return results.filter { $0.kind == "text" && !lib.isNote($0) }
-        case "highlights": return results.filter { $0.kind == "highlight" || $0.kind == "comment" }
-        case "notes": return results.filter { lib.isNote($0) }
-        default: return results
-        }
-    }
+    var hitFilter: HitFilter { HitFilter(fromYear: fromYear, toYear: toYear, kind: filter) }
+
+    var shownResults: [Hit] { hitFilter.apply(results) }
 
     /// Previous and next result (toolbar and Command-arrow keys).
     func step(_ d: Int) {
@@ -351,6 +351,7 @@ struct SearchHeader: View {
                     }
                     .buttonStyle(.plain)
                 }
+                YearFilterMenu(model: model)
                 Spacer()
                 if model.searched { Text("\(model.shownResults.count) results").font(look.ui(12)).foregroundStyle(.secondary) }
             }
@@ -654,6 +655,7 @@ struct PassageDetail: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         card
+                        ContextBlock(lib: lib, hit: hit)
                         if isPDF {
                             PDFKitView(path: hit.path, pageIndex: hit.pageIndex, passage: hit.text, surface: look.effectiveSurface)
                                 .frame(height: max(420, geo.size.height - 260))
@@ -958,6 +960,86 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .index: return "internaldrive"
         case .updates: return "arrow.down.circle"
         case .about: return "info.circle"
+        }
+    }
+}
+
+
+/// Narrows results to a range of publication years (notes are never filtered out by year).
+struct YearFilterMenu: View {
+    @ObservedObject var model: MainModel
+    @ObservedObject var lib = Library.shared
+    @ObservedObject var look = Appearance.shared
+
+    var years: [Int] {
+        Array(Set(lib.docs.compactMap { $0.year.flatMap { Int($0.prefix(4)) } })).sorted()
+    }
+    var label: String {
+        switch (model.fromYear, model.toYear) {
+        case (nil, nil): return "Any year"
+        case (let f?, nil): return "\(f) or later"
+        case (nil, let t?): return "up to \(t)"
+        case (let f?, let t?): return f == t ? "\(f)" : "\(f)\u{2013}\(t)"
+        }
+    }
+
+    var body: some View {
+        Menu {
+            Button("Any year") { model.fromYear = nil; model.toYear = nil }
+            if let lo = years.first, let hi = years.last {
+                Divider()
+                let now = Calendar.current.component(.year, from: Date())
+                Button("Last 5 years") { model.fromYear = now - 5; model.toYear = nil }
+                Button("Last 10 years") { model.fromYear = now - 10; model.toYear = nil }
+                Menu("From") { ForEach(years.reversed(), id: \.self) { y in Button(String(y)) { model.fromYear = y } } }
+                Menu("Up to") { ForEach(years.reversed(), id: \.self) { y in Button(String(y)) { model.toYear = y } } }
+                Text("Library: \(lo)\u{2013}\(hi)")
+            }
+        } label: {
+            Label(label, systemImage: "calendar").font(look.ui(12.5, .medium))
+        }
+        .menuStyle(.borderlessButton).fixedSize()
+        .foregroundStyle(model.hitFilter.fromYear != nil || model.hitFilter.toYear != nil ? look.accent : .secondary)
+        .help("Show only passages from works published in these years")
+    }
+}
+
+
+/// The text around the selected passage and the highlights on its page, so a quote can be checked in context
+/// before it is pasted. Shown folded away when there is nothing around it.
+struct ContextBlock: View {
+    @ObservedObject var lib: Library
+    @ObservedObject var look = Appearance.shared
+    let hit: Hit
+    @State private var context: PassageContext?
+    @State private var open = false
+
+    var body: some View {
+        Group {
+            if let c = context, !c.isEmpty {
+                DisclosureGroup(isExpanded: $open) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let b = c.before { row("Before", b.text, b.pageLabel) }
+                        if let a = c.after { row("After", a.text, a.pageLabel) }
+                        ForEach(c.marks, id: \.chunkID) { m in
+                            row(m.kind == "comment" ? "Your comment, same page" : "Your highlight, same page",
+                                m.text + (m.comment.map { "  \u{2014} " + $0 } ?? ""), m.pageLabel)
+                        }
+                    }
+                    .padding(.top, 6)
+                } label: {
+                    Label("In context", systemImage: "text.alignleft").font(look.ui(12.5, .semibold))
+                }
+            }
+        }
+        .task(id: hit.chunkID) { open = false; lib.context(of: hit) { context = $0 } }
+    }
+
+    func row(_ title: String, _ text: String, _ page: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text([title, page.map { "p. \($0)" }].compactMap { $0 }.joined(separator: " \u{00B7} ")).font(look.ui(11, .semibold)).foregroundStyle(.secondary)
+            Text(text).font(look.reading(14)).lineSpacing(look.leading).textSelection(.enabled)
+                .frame(maxWidth: 680, alignment: .leading)
         }
     }
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+Comfort for daily writing: a shortcut you choose, Passage in Spotlight, narrower searches, folders left out, context.
+
+- Quick Search shortcut: choose Control-Option-Space (as before), Option-Space, Shift-Command-Space, Control-Space or Command-Space in Settings > Quick Search. Passage tells you when macOS already uses the keys. Command-Space works once you turn off the Spotlight shortcut in System Settings; Passage never changes a macOS shortcut itself.
+- Passages in Spotlight (off until you turn it on): titles, authors and your highlights show up when you type in Spotlight, and a click opens the paper at its page. Spotlight matches the words you type; Quick Search still matches the meaning. Turning it off removes everything again.
+- Year filter next to All, Papers, Highlights and Notes: show only passages from works published in a range, for example the last five years. Works with no date are left out of a range; your notes are not.
+- Folders Passage must not read (Settings > Library): interviews, case files or anything under an ethics approval (IRB). Passage skips them and removes what it already read from them at the next update.
+- In context: below the selected passage, the passage before and after it and your highlights on the same page, so a quote can be checked before it is pasted.
+- Menu bar: "Reading for today" lists readings from your plan that are due today or late; a click opens the paper.
+- New check: `passage comfort-selftest` (28 checks).
+- Not in this version: a desktop widget. Widgets need an app extension, which this project's build (without Xcode) cannot make.
+
 ## 0.6.0
 
 A security and privacy update after a full audit of the Mac app.

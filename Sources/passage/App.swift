@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Combine
 import Carbon.HIToolbox
+import CoreSpotlight
 
 extension Hit: Identifiable { var id: Int64 { chunkID } }
 
@@ -198,6 +199,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         let env0 = ProcessInfo.processInfo.environment
         lib.start()
         LiteratureNotes.shared.start(lib: lib)
+        SpotlightIndex.shared.start(lib: lib)
         CalendarSync.shared.start(lib: lib)
         BibExport.shared.start(lib: lib)
         SampleLibrary.upgradeIfNeeded(lib: lib)
@@ -331,6 +333,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
 
     private var pendingLinks: [URL] = []
     private var linkWait: AnyCancellable?
+
+    /// A result chosen in macOS Spotlight: its identifier is the passage:// link of the paper and page.
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        guard userActivity.activityType == CSSearchableItemActionType,
+              let id = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+              let url = URL(string: id), url.scheme?.lowercased() == PassageLink.scheme else { return false }
+        handleLink(url)
+        return true
+    }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.scheme?.lowercased() == PassageLink.scheme { handleLink(url) }
@@ -593,20 +605,33 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         showMainWindow()
     }
 
-    // MARK: hot key (Control-Option-Space)
+    // MARK: hot key (Control-Option-Space unless changed in Settings)
+
+    private var hotKeyInstalled = false
 
     func registerHotKey() {
         hotKeyHandler = { [weak self] in self?.togglePanel() }
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
-            DispatchQueue.main.async { hotKeyHandler?() }
-            return noErr
-        }, 1, &spec, nil, nil)
+        if !hotKeyInstalled {
+            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+                DispatchQueue.main.async { hotKeyHandler?() }
+                return noErr
+            }, 1, &spec, nil, nil)
+            hotKeyInstalled = true
+        }
+        if let r = hotKeyRef { UnregisterEventHotKey(r); hotKeyRef = nil }
+        let key = QuickSearchKey.shared.spec
         let id = EventHotKeyID(signature: OSType(0x50534753), id: 1)
-        RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &hotKeyRef)
+        let status = RegisterEventHotKey(key.keyCode, key.modifiers, id, GetApplicationEventTarget(), 0, &hotKeyRef)
+        DispatchQueue.main.async { QuickSearchKey.shared.registerFailed = status != noErr }
     }
 
     // MARK: menu bar menu
+
+    @objc func openReading(_ item: NSMenuItem) {
+        guard let key = item.representedObject as? String else { return }
+        handleLink(PassageLink.open(key: key))
+    }
 
     @objc func updateIndex() { lib.startIndexing() }
 
@@ -614,8 +639,29 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         menu.removeAllItems()
         menu.addItem(NSMenuItem(title: "Open Passage", action: #selector(showMainWindow), keyEquivalent: ""))
         let search = NSMenuItem(title: "Quick Search", action: #selector(showPanel), keyEquivalent: " ")
-        search.keyEquivalentModifierMask = [.control, .option]
+        let m = QuickSearchKey.shared.spec.modifiers
+        var mask: NSEvent.ModifierFlags = []
+        if m & HotKeySpec.control != 0 { mask.insert(.control) }
+        if m & HotKeySpec.option != 0 { mask.insert(.option) }
+        if m & HotKeySpec.shift != 0 { mask.insert(.shift) }
+        if m & HotKeySpec.cmd != 0 { mask.insert(.command) }
+        search.keyEquivalentModifierMask = mask
         menu.addItem(search)
+        // readings that are due today or late (from the reading plan)
+        let due = Study.shared.entries.filter { $0.value.status != "done" && ($0.value.due.map { StudyBook.daysLeft($0) <= 0 } ?? false) }
+            .compactMap { k, e in lib.docs.first(where: { $0.citekey == k }).map { ($0, e) } }
+            .sorted { ($0.1.due ?? .distantFuture) < ($1.1.due ?? .distantFuture) }
+        if !due.isEmpty {
+            menu.addItem(.separator())
+            let head = NSMenuItem(title: "Reading for today", action: nil, keyEquivalent: ""); head.isEnabled = false
+            menu.addItem(head)
+            for (d, e) in due.prefix(5) {
+                let t = d.title.count > 48 ? String(d.title.prefix(47)) + "\u{2026}" : d.title
+                let item = NSMenuItem(title: "\(t)  \u{00B7}  \(e.due.map { StudyBook.dueText($0) } ?? "")", action: #selector(openReading(_:)), keyEquivalent: "")
+                item.representedObject = d.citekey
+                menu.addItem(item)
+            }
+        }
         menu.addItem(.separator())
         let info = NSMenuItem(title: lib.docs.isEmpty ? "Library: empty" : "Library: \(lib.docs.count) documents, \(lib.passageCount) passages",
                               action: nil, keyEquivalent: "")

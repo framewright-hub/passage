@@ -328,10 +328,10 @@ struct SetupWizardView: View {
                     .onChange(of: lib.autoPaste) { _, _ in lib.requestAccessibilityIfNeeded() }
                 #endif
             case .quickSearch:
-                text("Press Control-Option-Space in any app, for example in Word while you write. A small panel opens: type what you remember, press Return to copy the passage with its citation, Command-Return for the citation only.")
+                text("Press \(QuickSearchKey.shared.spec.name) in any app (you can change it in Settings), for example in Word while you write. A small panel opens: type what you remember, press Return to copy the passage with its citation, Command-Return for the citation only.")
                 HStack {
                     Image(systemName: "command").font(.largeTitle).foregroundStyle(Appearance.shared.accent)
-                    Text("Control  Option  Space").font(.title3.monospaced())
+                    Text(QuickSearchKey.shared.spec.name.replacingOccurrences(of: "-", with: "  ")).font(.title3.monospaced())
                 }
                 .padding(.vertical, 6)
                 Button("Try It Now") { AppController.shared?.showPanel() }
@@ -364,7 +364,7 @@ struct SetupWizardView: View {
                 PrivacyIntro(ai: ai, updater: updater) { setup.current = .ai }
             case .finish:
                 if setup.percent >= 100 {
-                    text("Everything is set up. Press Control-Option-Space in any app to find a passage.")
+                    text("Everything is set up. Press \(QuickSearchKey.shared.spec.name) in any app to find a passage.")
                 } else {
                     text("Setup is \(setup.percent)% done. The steps marked open or skipped can be finished later from Setup in the sidebar.")
                     ForEach(Setup.steps.filter { $0.counts && !setup.isDone($0) }) { s in

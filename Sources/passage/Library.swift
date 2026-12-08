@@ -25,6 +25,8 @@ final class Library: ObservableObject {
     @Published var pdfFolder: String? { didSet { defaults.set(pdfFolder, forKey: "pdfFolder"); if pdfFolder == nil { Access.forget("pdfFolder") } } }
     @Published var zoteroDir: String? { didSet { defaults.set(zoteroDir, forKey: "zoteroDir"); if zoteroDir == nil { Access.forget("zoteroDir") } } }
     @Published var notesFolder: String? { didSet { defaults.set(notesFolder, forKey: "notesFolder"); if notesFolder == nil { Access.forget("notesFolder") } } }
+    /// Folders left out of the index (interviews, case files, anything under an ethics approval).
+    @Published var excludedFolders: [String] { didSet { defaults.set(excludedFolders, forKey: "excludedFolders") } }
     @Published var autoPaste: Bool { didSet { defaults.set(autoPaste, forKey: "autoPaste") } }
     @Published var bibFile: String? { didSet { defaults.set(bibFile, forKey: "bibFile"); if bibFile == nil { Access.forget("bibFile") }; reloadReferences() } }
     /// Full bibliographic data by citation key (Zotero, BibTeX, then the index).
@@ -71,6 +73,7 @@ final class Library: ObservableObject {
         pdfFolder = defaults.string(forKey: "pdfFolder")
         zoteroDir = defaults.string(forKey: "zoteroDir")
         notesFolder = defaults.string(forKey: "notesFolder")
+        excludedFolders = defaults.stringArray(forKey: "excludedFolders") ?? []
         autoPaste = defaults.bool(forKey: "autoPaste")
         bibFile = defaults.string(forKey: "bibFile")
         // bookmarks give access back after a restart (needed in the App Sandbox), and follow moved folders
@@ -168,6 +171,7 @@ final class Library: ObservableObject {
         let pdfs = pdfFolder.map { URL(fileURLWithPath: $0) }
         let zotero = zoteroDir.map { URL(fileURLWithPath: $0) }
         let notes = notesFolder.map { URL(fileURLWithPath: $0) }
+        let excluded = excludedFolders
         indexing = true; progressDone = 0; progressTotal = 0
         let path = indexPath
         indexQueue.async {
@@ -176,7 +180,7 @@ final class Library: ObservableObject {
                 let store = try Store(path: path)
                 try store.setMeta("model", embedder.name)
                 try store.setMeta("extract", Extract.version)
-                let stats = try Indexer.run(store: store, embedder: embedder, pdfs: pdfs, zotero: zotero, notes: notes,
+                let stats = try Indexer.run(store: store, embedder: embedder, pdfs: pdfs, zotero: zotero, notes: notes, exclude: excluded,
                                             progress: { done, total in
                     DispatchQueue.main.async { self.progressDone = done; self.progressTotal = total }
                 })
@@ -232,6 +236,13 @@ final class Library: ObservableObject {
         searchQueue.async {
             let hits = (try? self.searcher?.search(q, mode: "hybrid", limit: limit)) ?? []
             DispatchQueue.main.async { completion(hits) }
+        }
+    }
+
+    func context(of hit: Hit, completion: @escaping (PassageContext) -> Void) {
+        searchQueue.async {
+            let c = (try? Store(path: self.indexPath))?.context(of: hit.chunkID) ?? PassageContext(before: nil, after: nil, marks: [])
+            DispatchQueue.main.async { completion(c) }
         }
     }
 
@@ -330,6 +341,22 @@ final class Library: ObservableObject {
         guard p.runModal() == .OK, let u = p.url else { return nil }
         Access.remember(u, key: key)
         return u.path
+    }
+
+    /// Leaves a folder out of the index; what was read from it is removed at the next update.
+    func excludeFolder() {
+        NSApp.activate()
+        let p = NSOpenPanel()
+        p.canChooseFiles = false; p.canChooseDirectories = true; p.allowsMultipleSelection = true
+        p.message = "Choose folders Passage must not read, for example interviews or case files"
+        guard p.runModal() == .OK else { return }
+        for u in p.urls where !excludedFolders.contains(u.path) { excludedFolders.append(u.path) }
+        startIndexing()
+    }
+
+    func stopExcluding(_ path: String) {
+        excludedFolders.removeAll { $0 == path }
+        startIndexing()
     }
 
     func choosePDFFolder() { if let p = chooseFolder("Choose the folder with your PDFs", key: "pdfFolder") { pdfFolder = p; startIndexing() } }

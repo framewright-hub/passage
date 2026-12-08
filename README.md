@@ -28,7 +28,7 @@ https://github.com/user-attachments/assets/b646c6f3-47f4-4e3e-b840-e30adbd1bdba
 | **Search by meaning** | Type what you remember. Search combines exact words with a language model that runs on your Mac, so a paraphrase finds the passage even when none of your words are in it. |
 | **The page, not just the file** | The PDF opens on the right page with the passage marked. Scanned pages are read with the text recognition built into macOS. |
 | **Quote with citation** | One click copies the quote with an APA 7 in-text citation, for example (Smith & Lee, 2021, p. 5). Narrative form, Pandoc and LaTeX keys are there too. Quotes of 40 words or more become block quotes. |
-| **Quick search** | Control + Option + Space opens a small search panel on top of Word or any other app. Enter copies the quote. |
+| **Quick search** | Control + Option + Space (or a shortcut you choose) opens a small search panel on top of Word or any other app. Enter copies the quote. |
 | **Your sources** | A Zotero library (read only), a folder of PDFs with an optional BibTeX file, and notes in Word, RTF, OpenDocument, text or Markdown. |
 | **Highlights** | Highlights and comments from your PDFs and from Zotero in one list. |
 | **Drafts** | Write a paper with citations from your library, as plain Markdown with an Insert menu or in a visual editor with blocks you can drag. Export an APA 7 student paper as PDF or Word, with the reference list built for you, including 2020a and 2020b. |

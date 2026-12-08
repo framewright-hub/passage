@@ -40,7 +40,7 @@ A setup guide opens the first time. Every step can be skipped and reopened later
 
 - **No papers at hand?** Choose the sample library: ten made-up papers, notes, two drafts and a reading plan. The Dashboard then lists seven things to try. **Remove Sample** takes all of it away again.
 - **Your own library**: in **Settings → Library** add your Zotero folder, a folder of PDFs, or a folder of notes. Passage reads them and builds its index in the background; the sidebar shows the progress. Your files are only read, never changed.
-- **Quick search**: press Control + Option + Space in any app.
+- **Quick search**: press Control + Option + Space in any app (or the shortcut you choose in Settings).
 
 Passage keeps a small icon in the menu bar. Closing the window does not quit the app, so quick search keeps working.
 

@@ -228,7 +228,7 @@ struct SettingsHome: View {
         case .appearance:
             return ("\(look.palette.name), \(Int(look.textSize)) pt", .neutral)
         case .quickSearch:
-            return ("Control-Option-Space", .neutral)
+            return (QuickSearchKey.shared.spec.name, .neutral)
         case .index:
             if lib.indexing { return ("Reading \(lib.progressDone) of \(lib.progressTotal)", .neutral) }
             return ("\(lib.docs.count) documents, \(lib.passageCount.formatted()) passages", lib.problem == nil ? .neutral : .attention)
@@ -331,6 +331,28 @@ struct LibrarySettings: View {
                            choose: lib.chooseBibFile) { lib.bibFile = nil }
                 }
             }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Label("Folders Passage must not read", systemImage: "hand.raised").font(.callout.weight(.medium))
+                    Spacer()
+                    Button("Add Folder\u{2026}") { lib.excludeFolder() }.controlSize(.small)
+                }
+                if lib.excludedFolders.isEmpty {
+                    Text("None. Use this for interview transcripts, case files or anything under an ethics approval (IRB). Passage skips them, and removes what it already read from them at the next update.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    ForEach(lib.excludedFolders, id: \.self) { f in
+                        HStack {
+                            Image(systemName: "folder.badge.minus").foregroundStyle(.secondary)
+                            Text((f as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                            Button("Read Again") { lib.stopExcluding(f) }.controlSize(.small)
+                        }
+                        .font(.callout)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
             LabeledContent("Works with full reference data", value: "\(lib.refs.values.filter { $0.source != "index" }.count)")
             Toggle("Find Online without asking each time (sends only a paper's DOI, or its title, first author and year, to Crossref)", isOn: $lookup.allowed)
                 .font(.caption).toggleStyle(.checkbox)
@@ -527,19 +549,44 @@ struct CitationSettings: View {
 // MARK: - Quick search
 
 struct QuickSearchSettings: View {
+    @ObservedObject var key = QuickSearchKey.shared
+    @ObservedObject var spotlight = SpotlightIndex.shared
+
     var body: some View {
         SwiftUI.Section("Shortcut") {
             HStack(spacing: 10) {
-                KeyCap(symbol: "\u{2303}", name: "Control")
-                Text("+").foregroundStyle(.secondary)
-                KeyCap(symbol: "\u{2325}", name: "Option")
-                Text("+").foregroundStyle(.secondary)
-                KeyCap(symbol: "\u{2423}", name: "Space")
+                Picker("Open Quick Search with", selection: $key.spec) {
+                    ForEach(HotKeySpec.presets, id: \.self) { p in Text(p.name).tag(p) }
+                }
+                .frame(maxWidth: 360)
                 Spacer()
                 Button("Open Quick Search") { AppController.shared?.showPanel() }
             }
             .padding(.vertical, 4)
+            if let who = key.conflict(for: key.spec) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("\(who) already uses \(key.spec.name), so macOS opens it instead of Passage.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange).font(.callout)
+                    Text(key.spec == .commandSpace
+                         ? "To use Command-Space for Passage, turn off the Spotlight shortcut first: System Settings > Keyboard > Keyboard Shortcuts > Spotlight. Passage never changes macOS shortcuts itself."
+                         : "Turn that shortcut off in System Settings > Keyboard > Keyboard Shortcuts, or pick another combination.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("Open Keyboard Shortcuts") { key.openShortcutSettings() }.controlSize(.small)
+                }
+            } else if key.registerFailed {
+                Label("Another app already uses \(key.spec.name). Pick another combination.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange).font(.callout)
+            } else if key.spec == .commandSpace {
+                Label("Command-Space is free: the Spotlight shortcut is off.", systemImage: "checkmark.circle").foregroundStyle(.green).font(.callout)
+            }
             Text("Works from any app, also when the Passage window is closed.").font(.caption).foregroundStyle(.secondary)
+        }
+        SwiftUI.Section("Passages in Spotlight") {
+            Toggle("Show my papers and highlights in macOS Spotlight", isOn: $spotlight.enabled)
+            Text(spotlight.enabled
+                 ? "\(spotlight.count.formatted()) items. Spotlight matches the words you type; Quick Search matches the meaning. Choosing a result opens the paper at its page. Nothing leaves your Mac."
+                 : "Off. When on, titles, authors and your highlights appear in Spotlight (Command-Space), and a click opens the page in Passage. Folders you exclude are never added.")
+                .font(.caption).foregroundStyle(.secondary)
         }
         SwiftUI.Section("How it works") {
             HStack(alignment: .top, spacing: 10) {

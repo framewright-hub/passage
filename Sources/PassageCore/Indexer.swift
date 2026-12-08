@@ -27,7 +27,7 @@ enum Indexer {
             .sorted { $0.path < $1.path }
     }
 
-    static func run(store: Store, embedder: Embedder, pdfs: URL?, zotero: URL?, notes: URL?,
+    static func run(store: Store, embedder: Embedder, pdfs: URL?, zotero: URL?, notes: URL?, exclude: [String] = [],
                     log: @escaping (String) -> Void = { _ in },
                     progress: (Int, Int) -> Void = { _, _ in }) throws -> IndexStats {
         let started = Date()
@@ -45,7 +45,7 @@ enum Indexer {
             }
             let list = files(in: dir, exts: ["pdf"])
             log("PDF folder: \(list.count) files")
-            for url in list {
+            for url in list where !Exclusions.isExcluded(url.path, folders: exclude) {
                 keep["folder"]!.insert(url.path)
                 let m = mtime(url)
                 if store.docMtime(path: url.path) == m { stats.skipped += 1; continue }
@@ -65,7 +65,7 @@ enum Indexer {
         if let dir = zotero {
             let items = try Zotero.read(dataDir: dir)
             log("Zotero: \(items.count) PDF attachments")
-            for it in items {
+            for it in items where !Exclusions.isExcluded(it.pdfURL.path, folders: exclude) {
                 keep["zotero"]!.insert(it.meta.path)
                 if store.docMtime(path: it.meta.path) == it.meta.mtime { stats.skipped += 1; continue }
                 // annotations live in Zotero's database, so the PDF's own annotations are not read twice
@@ -80,7 +80,7 @@ enum Indexer {
         if let dir = notes {
             let list = files(in: dir, exts: Extract.noteExtensions)
             log("Notes: \(list.count) files (Word, RTF, Markdown, text)")
-            for url in list {
+            for url in list where !Exclusions.isExcluded(url.path, folders: exclude) {
                 keep["notes"]!.insert(url.path)
                 let m = mtime(url)
                 if store.docMtime(path: url.path) == m { stats.skipped += 1; continue }

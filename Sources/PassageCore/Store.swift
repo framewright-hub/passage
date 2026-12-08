@@ -228,3 +228,36 @@ extension Store {
         return out
     }
 }
+
+/// What surrounds a passage in its paper (0.7.0): the passage before and after, and the highlights on the same page.
+struct PassageContext {
+    var before: Hit?
+    var after: Hit?
+    var marks: [Hit]
+    var isEmpty: Bool { before == nil && after == nil && marks.isEmpty }
+}
+
+extension Store {
+    func context(of chunkID: Int64) -> PassageContext {
+        func one(_ sql: String) -> Hit? {
+            guard let s = try? db.prepare(sql) else { return nil }
+            s.bind(1, chunkID); s.bind(2, chunkID)
+            return s.step() ? Store.hit(from: s) : nil
+        }
+        let base = "SELECT \(Store.hitColumns) FROM chunks c JOIN docs d ON d.id = c.doc_id WHERE c.kind IN ('text','md') AND c.doc_id = (SELECT doc_id FROM chunks WHERE id = ?) AND c.id"
+        let before = one(base + " < ? ORDER BY c.id DESC LIMIT 1")
+        let after = one(base + " > ? ORDER BY c.id ASC LIMIT 1")
+        var marks: [Hit] = []
+        if let s = try? db.prepare("""
+            SELECT \(Store.hitColumns) FROM chunks c JOIN docs d ON d.id = c.doc_id
+            WHERE c.kind IN ('highlight','comment') AND c.id != ?
+              AND c.doc_id = (SELECT doc_id FROM chunks WHERE id = ?)
+              AND c.page_index IS NOT NULL AND c.page_index = (SELECT page_index FROM chunks WHERE id = ?)
+            ORDER BY c.id LIMIT 6
+            """) {
+            s.bind(1, chunkID); s.bind(2, chunkID); s.bind(3, chunkID)
+            while s.step() { marks.append(Store.hit(from: s)) }
+        }
+        return PassageContext(before: before, after: after, marks: marks)
+    }
+}
