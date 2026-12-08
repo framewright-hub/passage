@@ -614,6 +614,7 @@ struct QuickSearchSettings: View {
 
 struct IndexSettings: View {
     @ObservedObject var lib: Library
+    @AppStorage("readTables") private var readTables = false
 
     var body: some View {
         SwiftUI.Section("What Passage has read") {
@@ -639,6 +640,14 @@ struct IndexSettings: View {
                     .controlSize(.small)
                 }
             }
+        }
+        SwiftUI.Section("Tables") {
+            Toggle("Read tables from the page images", isOn: $readTables)
+                .onChange(of: readTables) { _, on in Extract.readTables = on }
+            Text(readTables
+                 ? "On for papers read from now on. Pages that look like they hold a table are read with Apple Vision on this Mac and each table is added as a passage you can search and quote. To include papers already in your library, use Rebuild Index below. Reading is slower, and a table can be read wrongly: check it against the PDF before you quote it."
+                 : "Off. When on, tables in your PDFs become searchable passages (for example \"which model had the highest score\"). Everything is read on this Mac.")
+                .font(.caption).foregroundStyle(.secondary)
         }
         SwiftUI.Section("Keep it current") {
             HStack(alignment: .top, spacing: 10) {

@@ -17,7 +17,7 @@ struct HitFilter: Equatable {
 
     func matches(_ hit: Hit) -> Bool {
         switch kind {
-        case "papers": if !(hit.kind == "text" && !hit.citekey.hasPrefix("note:")) { return false }
+        case "papers": if !((hit.kind == "text" || hit.kind == "table") && !hit.citekey.hasPrefix("note:")) { return false }
         case "highlights": if !(hit.kind == "highlight" || hit.kind == "comment") { return false }
         case "notes": if !hit.citekey.hasPrefix("note:") { return false }
         default: break

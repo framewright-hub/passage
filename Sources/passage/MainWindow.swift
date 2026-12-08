@@ -420,7 +420,13 @@ struct PassageRow: View {
                     Text(hit.title).font(look.ui(13, .semibold)).lineLimit(1)
                 }
             }
-            Text(marked).font(look.ui(14)).lineSpacing(look.leading * 0.6).foregroundStyle(.primary.opacity(0.9)).lineLimit(look.compact ? 2 : 3)
+            if hit.kind == "table" {
+                Text(hit.text).font(.system(size: 11.5, design: .monospaced)).lineLimit(look.compact ? 4 : 7).foregroundStyle(.primary.opacity(0.9))
+                Label("Table read from the page image. Check it against the PDF before you quote it.", systemImage: "tablecells")
+                    .font(look.ui(11.5)).foregroundStyle(.orange)
+            } else {
+                Text(marked).font(look.ui(14)).lineSpacing(look.leading * 0.6).foregroundStyle(.primary.opacity(0.9)).lineLimit(look.compact ? 2 : 3)
+            }
             if let c = hit.comment {
                 Label(c, systemImage: "text.bubble").font(look.ui(12)).foregroundStyle(.secondary).lineLimit(2)
             }
@@ -440,6 +446,7 @@ struct KindIcon: View {
         if isNote { Image(systemName: "note.text").foregroundStyle(.orange) }
         else if kind == "highlight" { Image(systemName: "highlighter").foregroundStyle(Appearance.shared.highlight) }
         else if kind == "comment" { Image(systemName: "text.bubble").foregroundStyle(.orange) }
+        else if kind == "table" { Image(systemName: "tablecells").foregroundStyle(.orange) }
         else { Image(systemName: "doc.richtext").foregroundStyle(.secondary) }
     }
 }

@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import AppKit
+import PDFKit
 
 let usage = """
 passage: find a half-remembered passage in your papers and cite it (local, no cloud)
@@ -43,6 +44,7 @@ if (args.isEmpty && Bundle.main.bundleURL.pathExtension == "app") || args.first 
 
 guard let command = args.first else { print(usage); exit(0) }
 args.removeFirst()
+if CommandLine.arguments.contains("--tables") { Extract.readTables = true }   // index: also read tables from page images
 let bibOpt = option("--bib")
 let zoteroRefOpt = option("--refs-zotero")
 let dbPath = option("--db") ?? ProcessInfo.processInfo.environment["PASSAGE_DB"] ?? "passage.sqlite"
@@ -99,6 +101,18 @@ do {
             for id in g { print("   \(docs.first { $0.id == id }?.title.prefix(90) ?? "?")") }
         }
         print("\(cents.count) works placed, \(edges.count) links")
+
+    case "tables":   // passage tables paper.pdf [page]: the tables Vision reads from a PDF, as Markdown
+        guard let file = args.first, let doc = PDFDocument(url: expand(file)) else { fail("tables needs a PDF file") }
+        let only = args.count > 1 ? Int(args[1]) : nil
+        var found = 0
+        for pi in 0..<doc.pageCount where only == nil || only == pi + 1 {
+            guard let page = doc.page(at: pi) else { continue }
+            let lines = (page.string ?? "").components(separatedBy: .newlines)
+            if only == nil && !Tables.looksTabular(lines: lines) { continue }
+            for t in Extract.tables(on: page) { found += 1; print("--- page \(pi + 1)\n\(Tables.markdown(t))\n") }
+        }
+        print("\(found) tables")
 
     case "search":
         let mode = option("--mode") ?? "hybrid"
@@ -399,6 +413,28 @@ do {
         let csv = syn.csv { "=" + $0 }
         check("csv: header, rows and totals", csv.split(separator: "\n").count == 4 && csv.hasPrefix("\"Work\"") && csv.contains("\"Total\""))
         check("csv: formula cells are neutralised", csv.contains("\"'=a\"") && !csv.contains("\"=a\""))
+        // tables read from page boxes
+        func grid(_ rows: [[String]], xs: [Double], top: Double = 0.8, width: Double = 0.08) -> [Tables.Box] {
+            var out: [Tables.Box] = []
+            for (r, row) in rows.enumerated() { for (c, t) in row.enumerated() where !t.isEmpty { out.append(Tables.Box(text: t, x: xs[c], y: top - Double(r) * 0.03, w: width, h: 0.012)) } }
+            return out
+        }
+        let results: [[String]] = [["Model", "R1", "R2"], ["BART", "40.9", "10.1"], ["T5", "35.8", "10.7"], ["PEGASUS", "38.2", "12.6"]]
+        let found = Tables.find(in: [Tables.Box(text: "Table 3: Results on the test set.", x: 0.1, y: 0.84, w: 0.5, h: 0.012)] + grid(results, xs: [0.1, 0.4, 0.6]))
+        check("tables: a grid of boxes becomes one table", found.count == 1 && found[0].rows.count == 4 && found[0].columns == 3)
+        check("tables: caption is kept", found.first?.caption == "Table 3: Results on the test set.")
+        check("tables: markdown has header rule and cells", Tables.markdown(found[0]).contains("| Model | R1 | R2 |") && Tables.markdown(found[0]).contains("| BART | 40.9 | 10.1 |"))
+        check("tables: one sentence per row, with the header words", Tables.sentences(found[0]).contains("BART: R1 40.9; R2 10.1."))
+        let words = [Tables.Box(text: "40.9", x: 0.4, y: 0.5, w: 0.03, h: 0.012), Tables.Box(text: "10.1", x: 0.435, y: 0.5, w: 0.03, h: 0.012), Tables.Box(text: "35.8", x: 0.6, y: 0.5, w: 0.03, h: 0.012)]
+        check("tables: close words share a cell, far words do not", Tables.merge(words).map { $0.text } == ["40.9 10.1", "35.8"])
+        let prose = (0..<8).flatMap { r in [Tables.Box(text: "this is a long line of running text in the left column", x: 0.1, y: 0.8 - Double(r) * 0.02, w: 0.35, h: 0.012),
+                                            Tables.Box(text: "and this is the second column of the same page text", x: 0.55, y: 0.8 - Double(r) * 0.02, w: 0.35, h: 0.012)] }
+        check("tables: two-column prose is not a table", Tables.find(in: prose).isEmpty)
+        let authors = grid([["Ada Lovelace", "Alan Turing", "Grace Hopper"], ["Analytical Engine Lab", "Bletchley Park", "Navy Research"], ["London, UK", "Bletchley, UK", "Arlington, USA"]], xs: [0.1, 0.4, 0.7], width: 0.2)
+        check("tables: author block without numbers is not a table", Tables.find(in: authors).isEmpty)
+        check("tables: page with number rows is worth reading", Tables.looksTabular(lines: ["Model 40.9 10.1 25.7", "T5 35.8 10.7 23.8", "BART 40.9 10.1 25.7", "GPT 41.0 12.4 25.8", "text"]))
+        check("tables: prose page is not", !Tables.looksTabular(lines: ["This is a paragraph of text about 2020 results.", "Another sentence in the same paragraph.", "And one more."]))
+        check("tables: papers filter keeps table passages", HitFilter(fromYear: nil, toYear: nil, kind: "papers").matches(Hit(chunkID: 1, score: 0, kind: "table", text: "t", comment: nil, pageLabel: "1", pageIndex: 0, title: "T", authors: [], year: "2020", citekey: "k", path: "/k.pdf")))
         print("\(passed)/\(passed + failed) passed")
         if failed > 0 { exit(1) }
 

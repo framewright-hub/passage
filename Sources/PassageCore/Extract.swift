@@ -154,6 +154,36 @@ enum Extract {
         return (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
     }
 
+    /// Read tables from page pictures (0.10.0). Off unless the app turns it on; reading takes a few seconds per table page.
+    nonisolated(unsafe) static var readTables = false
+
+    /// Tables on one page, found with Vision's text boxes. Everything stays on this Mac.
+    static func tables(on page: PDFPage) -> [Tables.Table] {
+        guard let image = render(page) else { return [] }
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = false      // numbers and codes must stay as printed
+        req.recognitionLanguages = ["en-US"]
+        try? VNImageRequestHandler(cgImage: image, options: [:]).perform([req])
+        // word by word: Vision joins the numbers of a table row into one line, but it can box each word
+        var boxes: [Tables.Box] = []
+        for o in req.results ?? [] {
+            guard let rec = o.topCandidates(1).first else { continue }
+            let str = rec.string
+            var i = str.startIndex
+            while i < str.endIndex {
+                while i < str.endIndex, str[i].isWhitespace { i = str.index(after: i) }
+                var j = i
+                while j < str.endIndex, !str[j].isWhitespace { j = str.index(after: j) }
+                if i < j, let r = try? rec.boundingBox(for: i..<j)?.boundingBox {
+                    boxes.append(Tables.Box(text: String(str[i..<j]), x: Double(r.minX), y: Double(r.minY), w: Double(r.width), h: Double(r.height)))
+                }
+                i = j
+            }
+        }
+        return Tables.find(in: boxes)
+    }
+
     static func pdf(at url: URL, includeFileAnnotations: Bool = true) -> PDFResult? {
         guard let doc = PDFDocument(url: url) else { return nil }
         var chunks: [Chunk] = []
@@ -198,6 +228,15 @@ enum Extract {
                 for group in passages(from: sentences(text)) {
                     chunks.append(Chunk(kind: "text", pageLabel: label, pageIndex: pi,
                                         text: group.joined(separator: " "), comment: nil, sentences: group))
+                }
+                if readTables, ocrText[pi] == nil, Tables.looksTabular(lines: pageLines[pi]) {
+                    autoreleasepool {
+                        for t in tables(on: page) {
+                            let sents = Tables.sentences(t)
+                            guard !sents.isEmpty else { continue }
+                            chunks.append(Chunk(kind: "table", pageLabel: label, pageIndex: pi, text: Tables.markdown(t), comment: nil, sentences: sents))
+                        }
+                    }
                 }
             }
             if includeFileAnnotations {

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0
+
+Tables in your PDFs become passages you can search and quote.
+
+- Read tables from the page images (Settings > Index, off until you turn it on): pages whose text looks like a table (several numbers on many lines, or "Table 3") are drawn and read with Apple Vision on this Mac. Each table is added as a passage in Markdown, with one sentence per row so that a search such as "BART results on factual details" finds the row. The text of the page is not replaced.
+- Tables show with a table icon and the note "Table read from the page image. Check it against the PDF before you quote it." Reading is geometry, not understanding: simple tables come out well, tables with several header levels or row labels over two lines can have values in the wrong column, and a number can be misread. The result is shown as printed so you can see it.
+- It applies to papers read from now on. To include papers already in your library, use Rebuild Index. Expect a slower index: about half a minute more per paper with several table pages.
+- Not done: charts. Vision reads the words around a chart (axis names, legend), not the values of its bars or lines, so charts are not added. Searching for "the highest score" does not compare numbers: the search finds the table, you read the answer in it.
+- `passage tables paper.pdf [page]` prints the tables Passage reads from a PDF, and `passage index --tables` reads them while indexing.
+- New checks in `passage insight-selftest` (27 checks now).
+
 ## 0.9.1
 
 - Voice search (Settings > Quick Search, off until you turn it on): a microphone button in Search lets you say what you remember. macOS asks for the microphone and for speech recognition the first time you press it. Passage listens only while the button is on, keeps no recording, and uses on-device recognition only: if your language has no on-device model it refuses instead of sending audio to Apple's servers (add the language under System Settings > Keyboard > Dictation). The app now carries the microphone entitlement, which only takes effect once you allow it.
