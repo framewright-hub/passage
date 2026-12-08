@@ -8,6 +8,7 @@ volume: 1
 issue: 3
 pages: 140-156
 doi: 10.5555/passage.sample.2019.140
+highlight: the standard instruction made jurors more skeptical of every eyewitness, strong or weak | General skepticism is not sensitivity || Length is not education | Quote in the discussion of instructions
 ---
 # Abstract
 

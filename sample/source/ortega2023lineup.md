@@ -8,7 +8,7 @@ volume: 4
 issue: 4
 pages: 233-247
 doi: 10.5555/passage.sample.2023.233
-highlight: witnesses picked a known innocent filler in 12 percent of sequential lineups | Compare with the confidence paper by the same authors, same year
+highlight: witnesses picked a known innocent filler in 12 percent of sequential lineups | Compare with the confidence paper by the same authors, same year || The choice between procedures is therefore a trade between two kinds of error | Core idea for the lineup section || Neither procedure removes the need to record the first confidence statement | Link back to the confidence paper
 ---
 # Abstract
 

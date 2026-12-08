@@ -1,0 +1,13 @@
+Ethics and data protection notes, fictional sample for Passage.
+
+Archival lineup files (study 1): the files come from a fictional police service under a data sharing agreement. Names, addresses and case numbers are removed before the data leave the service. The key is held by the service, not by me. Free text fields are the main risk; they can contain names even after cleaning. Plan: automatic removal of capitalized words, then manual reading of a random 10 percent.
+
+Interview recordings (methods memo): these must not leave the secure server. Coding is done on the server; only codes are exported.
+
+Expert survey (study 3): the sample is small. Report ranges, not job titles. Do not report the country if fewer than ten experts took part.
+
+Guidelines to cite in the ethics chapter: the APA specialty guidelines for forensic psychology, adopted in 2011 and published in 2013, for the evaluation practice questions; the university's human research policy for data handling.
+
+Folders that Passage must not read: the folder with raw interview transcripts. It is excluded in Settings > Library, which is why the transcripts are not part of this sample library.
+
+Reminder: all of this is a demonstration. No real police service, no real data and no real participants exist behind these notes.

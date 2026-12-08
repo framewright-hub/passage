@@ -10,6 +10,11 @@ final class Digests: ObservableObject {
     @Published var error: String?
     private lazy var book = DigestBook(url: Library.shared.supportDir.appendingPathComponent("digests.json"))
 
+    /// Adds readings that ship with the sample library, and takes them away again.
+    func add(_ items: [String: PassageDigest]) { for (k, d) in items { book.set(d, for: k) }; stamp += 1 }
+    func remove(keys: [String]) { book.remove(keys: keys); stamp += 1 }
+    func clear() { book.remove(keys: Array(book.all.keys)); stamp += 1 }
+
     func digest(_ h: Hit) -> PassageDigest? { book.digest(for: HitKey.stable(h)) }
     var all: [String: PassageDigest] { book.all }
 

@@ -8,6 +8,7 @@ volume: 3
 issue: 1
 pages: 22-39
 doi: 10.5555/passage.sample.2022.022
+highlight: Instruments should anchor, not replace, the interview | Recommendation for chapter 5 || 78 percent of defendants were found competent | Compare with the 61 percent after case-specific interviews
 ---
 # Abstract
 

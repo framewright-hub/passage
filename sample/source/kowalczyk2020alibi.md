@@ -8,7 +8,7 @@ volume: 1
 issue: 4
 pages: 210-224
 doi: 10.5555/passage.sample.2020.210
-highlight: only 14 percent of innocent participants could produce physical evidence for an ordinary afternoon | Good example for the procedure chapter
+highlight: only 14 percent of innocent participants could produce physical evidence for an ordinary afternoon | Good example for the procedure chapter || A weak alibi is the normal condition of an innocent person | Strong sentence for the introduction
 ---
 # Abstract
 

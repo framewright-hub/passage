@@ -2,9 +2,11 @@ import Foundation
 
 /// A key for a highlight that survives re-reading the library (passage ids change when a paper is indexed again).
 enum HitKey {
-    static func stable(_ h: Hit) -> String {
-        let words = h.text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).prefix(10).joined(separator: " ")
-        return h.citekey + "|" + (h.pageLabel ?? "") + "|" + words
+    static func stable(_ h: Hit) -> String { stable(citekey: h.citekey, page: h.pageLabel, text: h.text) }
+
+    static func stable(citekey: String, page: String?, text: String) -> String {
+        let words = text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).prefix(10).joined(separator: " ")
+        return citekey + "|" + (page ?? "") + "|" + words
     }
 }
 

@@ -8,6 +8,7 @@ volume: 2
 issue: 3
 pages: 145-161
 doi: 10.5555/passage.sample.2021.145
+highlight: Requiring converging evidence reduced false positive classifications of genuine patients from 17 percent to 4 percent | The number to use || A single validity test should never decide the question | Policy sentence
 ---
 # Abstract
 

@@ -8,6 +8,7 @@ volume: 5
 issue: 1
 pages: 1-19
 doi: 10.5555/passage.sample.2024.001
+highlight: Final risk ratings predicted institutional violence with an area under the curve of 0.74 | Number for the risk section || a high rating meant that most high-risk patients were not violent during the follow-up | Always present risk as probability, not a trait || Clinical items about current symptoms and treatment response contributed most to prediction | Dynamic factors matter
 ---
 # Abstract
 

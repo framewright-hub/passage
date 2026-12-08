@@ -1,9 +1,18 @@
-Dissertation ideas, sample notes for Passage.
+Dissertation ideas, sample notes for Passage (fictional student).
 
-Working title: how procedure changes the meaning of evidence.
+Working title: Contaminated evidence: how procedure changes what witnesses, suspects and experts tell the court.
 
-Thread 1, eyewitness: first confidence statement, lineup procedure, what jurors are told.
-Thread 2, suspects: minimization and false confessions, young suspects who do not understand their rights, honest alibis that look weak.
-Thread 3, experts: examiners who know about a confession, single validity tests in feigning assessments, risk presented as a trait.
+Thread 1, eyewitness: first confidence statement, lineup procedure, post-identification feedback, what jurors are told.
+Thread 2, suspects: minimization and false evidence, the camera angle in recordings, young suspects who do not understand their rights, honest alibis that look weak.
+Thread 3, experts: examiners who know about a confession, single validity tests in feigning assessments, risk presented as a trait, allegiance to the party that hired them.
 
 Question for the next meeting: is contamination between pieces of evidence the common mechanism in all three threads?
+
+Side ideas, parked:
+- a registered report for study 3
+- a short guide for judges, one page, on questions to ask an expert about error rates
+- a data archive of anonymized lineup records
+
+Things I will not do: a study of real suspects (no access), a study of children under 12 (ethics burden).
+
+Reminder: sample text. The thesis, the student and every study named here are fictional.

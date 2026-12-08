@@ -56,5 +56,11 @@ final class DigestBook: @unchecked Sendable {
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
+    func remove(keys: [String]) {
+        lock.lock(); for k in keys { items[k] = nil }; let snapshot = items; lock.unlock()
+        guard let url, let data = try? JSONEncoder().encode(snapshot) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
     var all: [String: PassageDigest] { lock.lock(); defer { lock.unlock() }; return items }
 }

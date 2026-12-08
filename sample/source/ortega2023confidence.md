@@ -8,7 +8,7 @@ volume: 4
 issue: 2
 pages: 101-118
 doi: 10.5555/passage.sample.2023.101
-highlight: initial identifications were correct in 91 percent of cases | Strong support for the confidence argument in my comps answer
+highlight: initial identifications were correct in 91 percent of cases | Strong support for the confidence argument in my comps answer || A low-confidence initial identification should be treated as weak evidence even when the witness later becomes certain | Cite for the courtroom recommendation || The relation weakened sharply when officers knew which lineup member was the suspect | Contamination again
 ---
 # Abstract
 

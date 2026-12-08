@@ -377,7 +377,7 @@ struct LibrarySettings: View {
                 source("Drafts folder", "Where your Markdown drafts are saved.", drafts.folder.path, "square.and.pencil",
                        removeTitle: "Reset", choose: { drafts.chooseFolder() }) { drafts.resetFolder() }
                 OptionCard(icon: "graduationcap", title: "Sample library",
-                           subtitle: "Ten made-up papers with notes, highlights, two drafts and a reading plan. The Dashboard shows seven things to try. Removing it removes all of it.",
+                           subtitle: "A made-up doctoral project in forensic psychology: 26 papers, notes, highlights filed under thesis chapters, three drafts, a reading plan and a synthesis table. Removing it removes all of it.",
                            done: SampleLibrary.isInstalled, minHeight: 128) {
                     HStack {
                         if SampleLibrary.isInstalled {
@@ -389,6 +389,7 @@ struct LibrarySettings: View {
                     .controlSize(.small).padding(.top, 2)
                 }
             }
+            ResetDataCard(lib: lib)
             OptionCard(icon: "note.text.badge.plus", title: "Literature notes for Obsidian",
                        subtitle: "One Markdown note per paper, written when you press Literature Note on a paper: reference, links back to Passage and Zotero, reading status, matrix and highlights with their pages. Your own text below the Passage part is never changed.",
                        done: notes.folder != nil, minHeight: 128) {

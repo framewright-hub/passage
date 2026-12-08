@@ -123,6 +123,7 @@ enum SampleLibrary {
         for d in [papersDir, notesDir, draftsDir] { try fm.createDirectory(at: d, withIntermediateDirectories: true) }
 
         var bib: [String] = [], sidecar: [[String: Any]] = []
+        var placed: [(key: String, index: Int, page: String, text: String)] = []
         let files = try fm.contentsOfDirectory(at: source, includingPropertiesForKeys: nil).sorted { $0.lastPathComponent < $1.lastPathComponent }
         for f in files where f.pathExtension == "md" && !f.lastPathComponent.contains(" ") {
             let paper = parsePaper(try String(contentsOf: f, encoding: .utf8))
@@ -130,16 +131,22 @@ enum SampleLibrary {
             var pdf = renderArticle(paper)
             let pages = PDFDocument(data: pdf)?.pageCount ?? 1
             if let h = m["highlight"], let doc = PDFDocument(data: pdf) {
-                let parts = h.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
-                // PDFKit's findString does not match across line breaks, so look the words up in the page text
-                let pattern = parts[0].split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: #"\s+"#)
-                let found: (PDFPage, PDFSelection)? = (0..<doc.pageCount).lazy.compactMap { i -> (PDFPage, PDFSelection)? in
-                    guard let pg = doc.page(at: i), let t = pg.string,
-                          let r = t.range(of: pattern, options: [.regularExpression, .caseInsensitive]),
-                          let sel = pg.selection(for: NSRange(r, in: t)) else { return nil }
-                    return (pg, sel)
-                }.first
-                if let (pg, sel) = found {
+                // several highlights per paper, separated by ||; each is "words | comment"
+                let colors: [NSColor] = [.systemYellow, .systemGreen, .systemPink, .systemBlue, .systemOrange]
+                for (n, item) in h.components(separatedBy: "||").enumerated() {
+                    let parts = item.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+                    guard let words = parts.first, !words.isEmpty else { continue }
+                    // PDFKit's findString does not match across line breaks, so look the words up in the page text
+                    let pattern = words.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: #"\s+"#)
+                    var pageIndex = -1
+                    let found: (PDFPage, PDFSelection)? = (0..<doc.pageCount).lazy.compactMap { i -> (PDFPage, PDFSelection)? in
+                        guard let pg = doc.page(at: i), let t = pg.string,
+                              let r = t.range(of: pattern, options: [.regularExpression, .caseInsensitive]),
+                              let sel = pg.selection(for: NSRange(r, in: t)) else { return nil }
+                        pageIndex = i
+                        return (pg, sel)
+                    }.first
+                    guard let (pg, sel) = found else { print("warning: highlight not found in \(paper.file): \(words)"); continue }
                     // one highlight over several lines, as Preview makes it: union bounds plus one quad per line
                     let lines = sel.selectionsByLine().map { $0.bounds(for: pg) }
                     let all = lines.dropFirst().reduce(lines[0]) { $0.union($1) }
@@ -149,11 +156,12 @@ enum SampleLibrary {
                         return [NSValue(point: CGPoint(x: o.minX, y: o.maxY)), NSValue(point: CGPoint(x: o.maxX, y: o.maxY)),
                                 NSValue(point: CGPoint(x: o.minX, y: o.minY)), NSValue(point: CGPoint(x: o.maxX, y: o.minY))]
                     }
-                    a.color = NSColor.systemYellow.withAlphaComponent(0.5)
+                    a.color = colors[n % colors.count].withAlphaComponent(0.5)
                     // without a name PDFKit writes the full name of whoever builds the app into the PDF
                     a.userName = "Passage sample library"
                     if parts.count > 1 { a.contents = parts[1] }
                     pg.addAnnotation(a)
+                    placed.append((m["key"] ?? "", n, pg.label ?? String(pageIndex + 1), words))
                 }
                 pdf = doc.dataRepresentation() ?? pdf
             }
@@ -203,6 +211,7 @@ enum SampleLibrary {
         }
         // reading plan and matrix rows for the sample papers; due dates are days from the day of installing
         try? fm.copyItem(at: source.appendingPathComponent("study.json"), to: root.appendingPathComponent("study.json"))
+        try writeSeed(source: source, root: root, placed: placed)
         try """
         Passage sample library
 
@@ -210,6 +219,28 @@ enum SampleLibrary {
         to show search by meaning, scanned pages, highlights, Word notes, APA 7 citations and the submission check.
         DOIs use the 10.5555 prefix reserved for examples. You may delete this folder at any time.
         """.write(to: root.appendingPathComponent("README.txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// chapters.json and digests.json for the sample: which highlight belongs to which thesis chapter, and the summary and
+    /// topic tags an on-device reading would give it. Keys are computed the way the app computes them, from the highlight itself.
+    static func writeSeed(source: URL, root: URL, placed: [(key: String, index: Int, page: String, text: String)]) throws {
+        struct Item: Decodable { var c: Int?; var s: String?; var t: String?; var m: String?; var r: String?; var g: [String]? }
+        struct Seed: Decodable { var chapters: [String]; var items: [String: [Item]] }
+        guard let data = try? Data(contentsOf: source.appendingPathComponent("seed.json")), let seed = try? JSONDecoder().decode(Seed.self, from: data) else { return }
+        var book = ChapterBook()
+        let ids = seed.chapters.enumerated().map { "sample-chapter-\($0.offset + 1)" }
+        book.chapters = zip(ids, seed.chapters).map { .init(id: $0, name: $1) }
+        var digests: [String: PassageDigest] = [:]
+        for h in placed {
+            guard let item = seed.items[h.key], h.index < item.count else { continue }
+            let it = item[h.index], key = HitKey.stable(citekey: h.key, page: h.page, text: h.text)
+            if let c = it.c, c < ids.count { book.filed[key] = ids[c] }
+            digests[key] = PassageDigest(summary: it.s ?? "", thesis: it.t ?? PassageDigest.notStated, method: it.m ?? PassageDigest.notStated,
+                                         results: it.r ?? PassageDigest.notStated, tags: PassageDigest.cleanTags(it.g ?? []))
+        }
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try enc.encode(book).write(to: root.appendingPathComponent("chapters.json"))
+        try enc.encode(digests).write(to: root.appendingPathComponent("digests.json"))
     }
 
     // MARK: in the app
@@ -220,7 +251,7 @@ enum SampleLibrary {
     static var isInstalled: Bool { Library.shared.pdfFolder?.hasSuffix("/\(folderName)/Papers") ?? false }
 
     /// Bumped when the sample content changes, so people already using the sample get the new papers and drafts.
-    static let version = 3
+    static let version = 4
     static func upgradeIfNeeded(lib: Library) {
         guard isInstalled, UserDefaults.standard.integer(forKey: "sample.version") < version else { return }
         install(lib: lib)
@@ -258,6 +289,7 @@ enum SampleLibrary {
         d.set(added, forKey: "sample.draftsAdded")
         Drafts.shared.refresh()
         seedStudy()
+        seedThesis()
         d.set(true, forKey: "sample.tourVisible")
         d.set(version, forKey: "sample.version")
         lib.startIndexing()
@@ -281,6 +313,37 @@ enum SampleLibrary {
         UserDefaults.standard.set(Array(seeds.keys), forKey: "sample.studyKeys")
     }
 
+    /// The thesis chapters, the highlights filed under them and the readings that come with the sample.
+    static func seedThesis() {
+        let d = UserDefaults.standard, dir = installed
+        if let data = try? Data(contentsOf: dir.appendingPathComponent("chapters.json")), let b = try? JSONDecoder().decode(ChapterBook.self, from: data) {
+            Task { @MainActor in
+                var book = Chapters.shared.book
+                for c in b.chapters where !book.chapters.contains(where: { $0.id == c.id }) { book.chapters.append(c) }
+                for (k, v) in b.filed { book.filed[k] = v }
+                Chapters.shared.book = book
+            }
+            d.set(b.chapters.map { $0.id }, forKey: "sample.chapterIDs"); d.set(Array(b.filed.keys), forKey: "sample.filedKeys")
+        }
+        if let data = try? Data(contentsOf: dir.appendingPathComponent("digests.json")), let items = try? JSONDecoder().decode([String: PassageDigest].self, from: data) {
+            Task { @MainActor in Digests.shared.add(items) }
+            d.set(Array(items.keys), forKey: "sample.digestKeys")
+        }
+    }
+
+    static func removeThesis() {
+        let d = UserDefaults.standard
+        let ids = d.stringArray(forKey: "sample.chapterIDs") ?? [], filed = d.stringArray(forKey: "sample.filedKeys") ?? [], keys = d.stringArray(forKey: "sample.digestKeys") ?? []
+        Task { @MainActor in
+            var book = Chapters.shared.book
+            for k in filed { book.filed[k] = nil }
+            for id in ids { book.remove(id) }
+            Chapters.shared.book = book
+            Digests.shared.remove(keys: keys)
+        }
+        for k in ["sample.chapterIDs", "sample.filedKeys", "sample.digestKeys"] { d.removeObject(forKey: k) }
+    }
+
     /// The sample drafts in the drafts folder, by the names they were installed under.
     static var draftNames: [String] {
         ((try? FileManager.default.contentsOfDirectory(atPath: (bundled ?? installed).appendingPathComponent("Drafts").path)) ?? []).filter { $0.hasSuffix(".md") }
@@ -292,6 +355,7 @@ enum SampleLibrary {
         var entries = Study.shared.entries
         for k in d.stringArray(forKey: "sample.studyKeys") ?? [] { entries[k] = nil }
         Study.shared.entries = entries
+        removeThesis()
         d.removeObject(forKey: "sample.studyKeys"); d.removeObject(forKey: "sample.tourVisible"); d.removeObject(forKey: "sample.tourDone")
         // a sample installed by an earlier version kept no list; then the bundled names are used, as before
         for name in d.stringArray(forKey: "sample.draftsAdded") ?? draftNames {

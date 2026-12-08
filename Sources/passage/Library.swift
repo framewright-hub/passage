@@ -239,6 +239,16 @@ final class Library: ObservableObject {
         }
     }
 
+    /// Reset Data: deletes the index and leaves it empty. Does not read any source.
+    func resetIndex() {
+        indexAgain = false
+        searchQueue.async {
+            self.searcher = nil
+            for ext in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: self.indexPath + ext) }
+            self.reloadOnQueue()
+        }
+    }
+
     // MARK: search
 
     func search(_ query: String, limit: Int = 12, completion: @escaping ([Hit]) -> Void) {

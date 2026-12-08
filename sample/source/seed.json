@@ -1,0 +1,641 @@
+{
+  "note": "Fictional sample data for Passage. Chapters, summaries and tags below belong to an invented doctoral thesis.",
+  "chapters": [
+    "2 Eyewitness identification",
+    "3 Interrogation and confessions",
+    "4 Expert assessment and bias",
+    "5 Juveniles and capacity",
+    "6 Methods and open science"
+  ],
+  "items": {
+    "ortega2023confidence": [
+      {
+        "c": 0,
+        "s": "Initial high-confidence identifications were mostly correct in double-blind field lineups.",
+        "t": "First confidence is diagnostic under fair conditions.",
+        "m": "412 real lineups, confidence rated before feedback.",
+        "r": "91 percent correct at high confidence, 54 percent at low.",
+        "g": [
+          "confidence-accuracy",
+          "lineup procedure"
+        ]
+      },
+      {
+        "c": 0,
+        "s": "A weak first identification stays weak even when the witness later becomes certain.",
+        "g": [
+          "confidence-accuracy",
+          "legal standards"
+        ]
+      },
+      {
+        "c": 0,
+        "s": "The confidence-accuracy relation disappears when the administrator knows the suspect.",
+        "g": [
+          "contamination",
+          "lineup procedure"
+        ]
+      }
+    ],
+    "ortega2023lineup": [
+      {
+        "c": 0,
+        "s": "Sequential lineups produced 12 percent filler picks.",
+        "m": "596 real lineups assigned by case number.",
+        "r": "Filler picks 12 percent sequential, 18 percent simultaneous.",
+        "g": [
+          "lineup procedure"
+        ]
+      },
+      {
+        "c": 0,
+        "s": "Choosing a lineup format trades one error for another.",
+        "t": "Sequential lineups are not a free improvement.",
+        "g": [
+          "lineup procedure",
+          "error trade-off"
+        ]
+      },
+      {
+        "c": 0,
+        "s": "Record the first confidence statement whichever procedure is used.",
+        "g": [
+          "confidence-accuracy",
+          "lineup procedure"
+        ]
+      }
+    ],
+    "haldane2018feedback": [
+      {
+        "c": 0,
+        "s": "Confirming feedback raised confidence by about 21 points.",
+        "m": "640 adults, staged theft, three feedback conditions.",
+        "r": "Plus 21 points confirming, minus 14 disconfirming.",
+        "g": [
+          "post-identification feedback",
+          "confidence-accuracy"
+        ]
+      },
+      {
+        "c": 0,
+        "s": "Feedback changed confidence but not the accuracy of the choice.",
+        "g": [
+          "post-identification feedback",
+          "contamination"
+        ]
+      },
+      {
+        "c": 0,
+        "s": "Witnesses who picked a filler gained the most confidence.",
+        "g": [
+          "post-identification feedback"
+        ]
+      }
+    ],
+    "tanaka2022showup": [
+      {
+        "c": 0,
+        "s": "Show-ups led to more innocent identifications after delays over two hours.",
+        "m": "Meta-analysis of 31 experiments and 6 field datasets.",
+        "g": [
+          "show-up",
+          "lineup procedure"
+        ]
+      },
+      {
+        "c": 0,
+        "s": "A show-up is acceptable only close to the event.",
+        "g": [
+          "show-up",
+          "legal standards"
+        ]
+      },
+      {
+        "c": 0,
+        "s": "Evidence for field show-ups is thin because records are poor.",
+        "g": [
+          "show-up",
+          "methods"
+        ]
+      }
+    ],
+    "okafor2021stress": [
+      {
+        "c": 0,
+        "s": "Moderate stress did not impair identification accuracy.",
+        "m": "228 volunteers in a realistic security exercise.",
+        "g": [
+          "stress and memory"
+        ]
+      },
+      {
+        "c": 0,
+        "s": "Stress worsened recall of peripheral but not central details.",
+        "g": [
+          "stress and memory"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "Experts should not claim that stress always ruins memory.",
+        "t": "Testimony must match the evidence base.",
+        "g": [
+          "stress and memory",
+          "expert testimony"
+        ]
+      }
+    ],
+    "chen2019instructions": [
+      {
+        "c": 0,
+        "s": "The long standard instruction made jurors doubt every eyewitness.",
+        "m": "Two experiments, 480 jury-eligible adults.",
+        "g": [
+          "jury instructions",
+          "juror perception"
+        ]
+      },
+      {
+        "c": 0,
+        "s": "More words do not make jurors better informed.",
+        "t": "Instructions must be tested with ordinary readers.",
+        "g": [
+          "jury instructions"
+        ]
+      }
+    ],
+    "reyes2017ploys": [
+      {
+        "c": 1,
+        "s": "A false evidence ploy tripled false confessions.",
+        "m": "260 students, accusation of breaking a rule.",
+        "r": "False confessions 9 percent without, 27 with the ploy.",
+        "g": [
+          "false confession",
+          "interrogation tactics"
+        ]
+      },
+      {
+        "c": 1,
+        "s": "Belief that the evidence was real drove innocent people to sign.",
+        "g": [
+          "false confession",
+          "interrogation tactics"
+        ]
+      },
+      {
+        "c": 1,
+        "s": "The ploy added almost no true confessions among guilty participants.",
+        "g": [
+          "interrogation tactics",
+          "diagnosticity"
+        ]
+      }
+    ],
+    "lindahl2022recording": [
+      {
+        "c": 1,
+        "s": "Observers who saw only the suspect thought the confession more voluntary.",
+        "m": "360 lay observers and 84 judges, three camera angles.",
+        "g": [
+          "recording",
+          "juror perception"
+        ]
+      },
+      {
+        "c": 1,
+        "s": "A recording showing both people gave the most balanced view.",
+        "g": [
+          "recording"
+        ]
+      },
+      {
+        "c": 1,
+        "s": "Recording the full session matters more than the angle.",
+        "g": [
+          "recording",
+          "legal standards"
+        ]
+      }
+    ],
+    "park2019juror": [
+      {
+        "c": 1,
+        "s": "Mock jurors discounted only physical coercion.",
+        "m": "540 adults, vignette with three confession types.",
+        "r": "Convictions 62, 31 and 56 percent.",
+        "g": [
+          "juror perception",
+          "false confession"
+        ]
+      },
+      {
+        "c": 1,
+        "s": "A confession stayed the strongest evidence even when pressured.",
+        "g": [
+          "juror perception",
+          "contamination"
+        ]
+      },
+      {
+        "c": 1,
+        "s": "Judicial instructions to disregard had no measurable effect.",
+        "g": [
+          "jury instructions",
+          "juror perception"
+        ]
+      }
+    ],
+    "fischer2023peace": [
+      {
+        "c": 1,
+        "s": "Information-gathering interviews matched the confession rate of accusatorial ones.",
+        "m": "1,036 recorded interviews in two services.",
+        "r": "42 against 41 percent confessions.",
+        "g": [
+          "interviewing models",
+          "interrogation tactics"
+        ]
+      },
+      {
+        "c": 1,
+        "s": "Suspects gave longer and more checkable accounts.",
+        "g": [
+          "interviewing models",
+          "contamination"
+        ]
+      },
+      {
+        "c": 1,
+        "s": "Training effects faded after a year without refreshers.",
+        "g": [
+          "interviewing models",
+          "legal standards"
+        ]
+      }
+    ],
+    "kowalczyk2020alibi": [
+      {
+        "c": 1,
+        "s": "Few innocent people can document an ordinary afternoon.",
+        "m": "264 adults; 58 investigators.",
+        "r": "14 percent had physical evidence.",
+        "g": [
+          "alibi",
+          "juror perception"
+        ]
+      },
+      {
+        "c": 1,
+        "s": "A weak alibi is the normal state of an innocent person.",
+        "g": [
+          "alibi"
+        ]
+      }
+    ],
+    "rossi2021bias": [
+      {
+        "c": 2,
+        "s": "Evidence that looks independent may share one source of error.",
+        "t": "Contamination links confession and forensic comparison.",
+        "g": [
+          "contamination",
+          "expert bias"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "Experience did not protect examiners from context.",
+        "m": "96 fingerprint examiners, random case notes.",
+        "r": "Matches in ambiguous pairs: 48 percent with confession note, 22 with alibi.",
+        "g": [
+          "expert bias",
+          "contamination"
+        ]
+      }
+    ],
+    "eriksen2023exposure": [
+      {
+        "c": 2,
+        "s": "Examiners told about a confession found more matches.",
+        "t": "Knowing one piece of evidence changes how another is read.",
+        "g": [
+          "expert bias",
+          "contamination"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "The effect appeared only for ambiguous material.",
+        "g": [
+          "expert bias"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "Sequential unmasking reduced the effect without lowering accuracy.",
+        "g": [
+          "expert bias",
+          "legal standards"
+        ]
+      }
+    ],
+    "sandoval2020instruments": [
+      {
+        "c": 2,
+        "s": "Two evaluators scoring the same file agreed less than manuals promise.",
+        "m": "318 pairs of court-ordered evaluations.",
+        "r": "Intraclass correlation .64.",
+        "g": [
+          "risk assessment",
+          "reliability"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "Scores were higher for evaluators retained by the prosecution.",
+        "g": [
+          "allegiance",
+          "risk assessment"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "Report a numerical score with its error.",
+        "g": [
+          "risk assessment",
+          "legal standards"
+        ]
+      }
+    ],
+    "mehta2022allegiance": [
+      {
+        "c": 2,
+        "s": "Experts who thought they were hired by the defense scored lower risk.",
+        "m": "108 experts, randomized role, same case file.",
+        "g": [
+          "allegiance",
+          "risk assessment"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "The gap was almost half a standard deviation.",
+        "g": [
+          "allegiance"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "Self-rated objectivity did not protect against allegiance.",
+        "g": [
+          "allegiance",
+          "expert bias"
+        ]
+      }
+    ],
+    "abebe2024risk": [
+      {
+        "c": 2,
+        "s": "Final risk ratings predicted violence with AUC 0.74.",
+        "m": "298 inpatients, twelve-month follow-up.",
+        "g": [
+          "risk assessment"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "Most high-risk patients were not violent.",
+        "t": "Risk is a statement about circumstances, not a trait.",
+        "g": [
+          "risk assessment",
+          "legal standards"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "Current symptoms and treatment response predicted best.",
+        "g": [
+          "risk assessment"
+        ]
+      }
+    ],
+    "lindqvist2021malingering": [
+      {
+        "c": 2,
+        "s": "Requiring converging evidence cut false positives from 17 to 4 percent.",
+        "m": "240 adults, one test versus three sources.",
+        "g": [
+          "feigning",
+          "reliability"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "A single validity test should never decide feigning.",
+        "g": [
+          "feigning",
+          "legal standards"
+        ]
+      }
+    ],
+    "bergstrom2019gatekeeping": [
+      {
+        "c": 2,
+        "s": "Judges rarely excluded psychological testimony for unreliability.",
+        "m": "412 rulings and 27 judge interviews.",
+        "g": [
+          "legal standards",
+          "expert testimony"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "Credentials stood in for error rates.",
+        "g": [
+          "legal standards",
+          "expert testimony"
+        ]
+      },
+      {
+        "c": 2,
+        "s": "Judges trained in methods asked about error rates three times as often.",
+        "g": [
+          "legal standards",
+          "expert testimony"
+        ]
+      }
+    ],
+    "haddad2022competency": [
+      {
+        "c": 3,
+        "s": "Instruments should anchor the interview, not replace it.",
+        "t": "Rational understanding is case specific.",
+        "g": [
+          "competence",
+          "legal standards"
+        ]
+      },
+      {
+        "c": 3,
+        "s": "Instrument-based opinions found 78 percent competent.",
+        "m": "186 court-ordered evaluations.",
+        "r": "78 percent against 61 with case-specific interviews.",
+        "g": [
+          "competence"
+        ]
+      }
+    ],
+    "mbeki2022juvenile": [
+      {
+        "c": 3,
+        "s": "Experience with arrests does not teach what rights mean.",
+        "g": [
+          "juvenile",
+          "competence"
+        ]
+      },
+      {
+        "c": 3,
+        "s": "Many adolescents thought silence could be used as evidence of guilt.",
+        "m": "318 detained adolescents.",
+        "g": [
+          "juvenile",
+          "rights comprehension"
+        ]
+      }
+    ],
+    "ashworth2018miranda": [
+      {
+        "c": 3,
+        "s": "Fewer than one in four 14-year-olds could explain the right to silence.",
+        "m": "301 adolescents in custody and school.",
+        "g": [
+          "juvenile",
+          "rights comprehension"
+        ]
+      },
+      {
+        "c": 3,
+        "s": "Reading the caution aloud did not improve understanding.",
+        "g": [
+          "juvenile",
+          "rights comprehension"
+        ]
+      },
+      {
+        "c": 3,
+        "s": "Youths with learning difficulties understood less.",
+        "g": [
+          "juvenile",
+          "competence"
+        ]
+      }
+    ],
+    "tran2021suggestibility": [
+      {
+        "c": 3,
+        "s": "Adolescents changed answers after negative feedback more than adults.",
+        "m": "260 participants aged 12 to 25.",
+        "g": [
+          "suggestibility",
+          "juvenile"
+        ]
+      },
+      {
+        "c": 3,
+        "s": "Anxiety predicted suggestibility better than age.",
+        "g": [
+          "suggestibility"
+        ]
+      },
+      {
+        "c": 3,
+        "s": "Suggestibility scores did not predict signing a false statement.",
+        "g": [
+          "suggestibility",
+          "false confession"
+        ]
+      }
+    ],
+    "delacroix2020roc": [
+      {
+        "c": 4,
+        "s": "A procedure can look better on a rate and worse on discriminability.",
+        "t": "Compare lineup procedures with ROC curves.",
+        "g": [
+          "methods",
+          "lineup procedure"
+        ]
+      },
+      {
+        "c": 4,
+        "s": "Report partial areas under the curve with confidence intervals.",
+        "g": [
+          "methods"
+        ]
+      },
+      {
+        "c": 4,
+        "s": "The diagnosticity ratio reverses with the base rate.",
+        "g": [
+          "methods",
+          "diagnosticity"
+        ]
+      }
+    ],
+    "kim2022openscience": [
+      {
+        "c": 4,
+        "s": "Only 11 percent of studies were preregistered.",
+        "m": "380 articles and 142 researchers.",
+        "g": [
+          "methods",
+          "open science"
+        ]
+      },
+      {
+        "c": 4,
+        "s": "Replications succeeded more often when the original sample was large.",
+        "g": [
+          "methods",
+          "open science"
+        ]
+      },
+      {
+        "c": 4,
+        "s": "Registered reports remove the incentive to hide null results.",
+        "g": [
+          "methods",
+          "open science"
+        ]
+      }
+    ],
+    "nwosu2019vignettes": [
+      {
+        "c": 4,
+        "s": "Vignettes track the direction of real verdict effects but not their size.",
+        "m": "46 vignette studies against archival verdicts.",
+        "g": [
+          "methods",
+          "juror perception"
+        ]
+      },
+      {
+        "c": 4,
+        "s": "Deliberation brought vignette estimates closer to real verdicts.",
+        "g": [
+          "methods",
+          "juror perception"
+        ]
+      },
+      {
+        "c": 4,
+        "s": "Student and community samples gave similar directions.",
+        "g": [
+          "methods"
+        ]
+      }
+    ]
+  }
+}

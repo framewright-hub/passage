@@ -202,7 +202,7 @@ struct DashboardView: View {
         return [
             Step(id: "search", title: "Search by meaning", detail: "Runs \u{201C}are confident witnesses usually right\u{201D}. None of the papers use these words.") { search("are confident witnesses usually right") },
             Step(id: "scan", title: "Open a scanned paper", detail: "This one is a picture of pages. Passage read it with text recognition.") { if let scan { open(doc: scan) } },
-            Step(id: "highlights", title: "See the highlights", detail: "Three passages marked in the PDFs, with the comments written next to them.") { model.selectedHit = lib.annotations.first?.id; model.section = .highlights },
+            Step(id: "highlights", title: "See the highlights", detail: "Dozens of passages marked in the PDFs, with the comments written next to them, and filed under the chapters of the thesis.") { model.selectedHit = lib.annotations.first?.id; model.section = .highlights },
             Step(id: "draft", title: "Open a draft and export it", detail: "Citations turn into APA 7 and a reference list. Note 2023a and 2023b for the two Ortega papers.") { if let first { open(draft: first.url) } },
             Step(id: "check", title: "Find 3 planted mistakes", detail: "Open the second draft and press Check: a changed quote, a wrong page and an unknown source.") { if let review { open(draft: review.url) } },
             Step(id: "reading", title: "Look at the reading plan", detail: "Seven papers have a status. One is overdue on purpose.") { model.section = .reading },
