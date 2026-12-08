@@ -6,5 +6,7 @@
        no outside libraries, no DYLD variables. The one entitlement below is the resource access the Hardened Runtime
        requires for EventKit (reading due dates and draft deadlines in Reminders and Calendar, off until turned on). -->
   <key>com.apple.security.personal-information.calendars</key><true/>
+  <!-- optional voice search (off until turned on in Settings): the Hardened Runtime requires this to open the microphone -->
+  <key>com.apple.security.device.audio-input</key><true/>
 </dict>
 </plist>

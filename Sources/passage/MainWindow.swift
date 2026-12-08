@@ -329,9 +329,11 @@ struct SearchHeader: View {
     @ObservedObject var look = Appearance.shared
     @FocusState private var focused: Bool
     @State private var showCompare = false
+    @ObservedObject var voice = VoiceSearch.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let m = voice.message { Label(m, systemImage: "mic.slash").font(.caption).foregroundStyle(.orange) }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).font(look.ui(15))
                 TextField("Describe the passage you remember", text: $model.query)
@@ -340,6 +342,12 @@ struct SearchHeader: View {
                 if !model.query.isEmpty {
                     Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                         .buttonStyle(.plain).help("Clear")
+                }
+                if voice.enabled {
+                    Button {
+                        voice.toggle { text, final in model.query = text; if final { model.runSearch(text) } }
+                    } label: { Image(systemName: voice.listening ? "mic.fill" : "mic").foregroundStyle(voice.listening ? Color.red : .secondary) }
+                        .buttonStyle(.plain).help(voice.listening ? "Stop listening" : "Say what you remember")
                 }
             }
             .padding(.horizontal, 12)

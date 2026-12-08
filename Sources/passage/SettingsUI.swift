@@ -551,6 +551,7 @@ struct CitationSettings: View {
 struct QuickSearchSettings: View {
     @ObservedObject var key = QuickSearchKey.shared
     @ObservedObject var spotlight = SpotlightIndex.shared
+    @ObservedObject var voice = VoiceSearch.shared
 
     var body: some View {
         SwiftUI.Section("Shortcut") {
@@ -587,6 +588,17 @@ struct QuickSearchSettings: View {
                  ? "\(spotlight.count.formatted()) items. Spotlight matches the words you type; Quick Search matches the meaning. Choosing a result opens the paper at its page. Nothing leaves your Mac."
                  : "Off. When on, titles, authors and your highlights appear in Spotlight (Command-Space), and a click opens the page in Passage. Folders you exclude are never added.")
                 .font(.caption).foregroundStyle(.secondary)
+        }
+        SwiftUI.Section("Voice search") {
+            Toggle("Let me search by speaking", isOn: $voice.enabled)
+            Text(voice.enabled
+                 ? "A microphone button appears in Search. It listens only while it is on, and recognition runs on this Mac: if your language has no on-device model, Passage will not listen. \(voice.permissionSummary)"
+                 : "Off. When on, macOS asks for the microphone and for speech recognition the first time you press the button. Nothing is recorded or kept.")
+                .font(.caption).foregroundStyle(.secondary)
+            if voice.enabled && !voice.onDeviceAvailable {
+                Label("No on-device speech model for \(Locale.current.identifier). Add it under System Settings > Keyboard > Dictation.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange).font(.callout)
+            }
         }
         SwiftUI.Section("How it works") {
             HStack(alignment: .top, spacing: 10) {

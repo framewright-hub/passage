@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1
+
+- Voice search (Settings > Quick Search, off until you turn it on): a microphone button in Search lets you say what you remember. macOS asks for the microphone and for speech recognition the first time you press it. Passage listens only while the button is on, keeps no recording, and uses on-device recognition only: if your language has no on-device model it refuses instead of sending audio to Apple's servers (add the language under System Settings > Keyboard > Dictation). The app now carries the microphone entitlement, which only takes effect once you allow it.
+
 ## 0.9.0
 
 Reading across your library: summaries on this Mac, a map of your papers, a synthesis table.

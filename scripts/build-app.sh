@@ -107,6 +107,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSRemindersFullAccessUsageDescription</key><string>Passage puts your reading due dates and draft deadlines in a Reminders list, and marks a paper as read when you tick its reminder off. It changes only reminders it made.</string>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Passage puts your draft deadlines in the calendar you choose and keeps them up to date. It changes only events it made.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Passage listens only while the microphone button in Search is on, so you can say what you remember instead of typing it. Off until you turn on Voice search in Settings.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Passage turns what you say into a search question. It uses speech recognition on your Mac and refuses languages that would need Apple's servers.</string>
   <key>NSServices</key>
   <array>
     <dict>
