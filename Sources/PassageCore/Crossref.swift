@@ -26,21 +26,45 @@ enum Crossref {
     static func lookup(_ r: RefMeta) async throws -> RefMeta {
         if let doi = bareDOI(r.doi) {
             let enc = doi.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#"))) ?? doi
-            let json = try await get(URL(string: api + "/" + enc)!)
+            guard let url = URL(string: api + "/" + enc) else { throw LookupError.notFound }
+            let json = try await get(url)
             guard let msg = json["message"] as? [String: Any], let found = record(msg, key: r.key) else { throw LookupError.badAnswer }
             return found
         }
-        var c = URLComponents(string: api)!
+        guard var c = URLComponents(string: api) else { throw LookupError.badAnswer }
         let query = [r.title, r.authors.first?.family ?? "", r.year ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
         c.queryItems = [URLQueryItem(name: "query.bibliographic", value: query), URLQueryItem(name: "rows", value: "5")]
-        let json = try await get(c.url!)
+        guard let url = c.url else { throw LookupError.badAnswer }
+        let json = try await get(url)
         guard let items = (json["message"] as? [String: Any])?["items"] as? [[String: Any]] else { throw LookupError.badAnswer }
         let candidates = items.compactMap { record($0, key: r.key) }
         guard let best = bestMatch(for: r, among: candidates) else { throw LookupError.notFound }
         return best
     }
 
+    /// Crossref answers 429 when its public pool is busy. Wait as long as Retry-After says (if it says), otherwise
+    /// 2 s, then 8 s, never more than 30 s, and give up after the third try (audit 0.6.0, C4).
     private static func get(_ url: URL) async throws -> [String: Any] {
+        var attempt = 0
+        while true {
+            do { return try await getOnce(url) }
+            catch Busy.wait(let after) {
+                attempt += 1
+                guard attempt < 3 else { throw LookupError.network("Crossref is busy right now. Try again in a minute.") }
+                let seconds = min(after ?? (attempt == 1 ? 2 : 8), 30)
+                try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            }
+        }
+    }
+
+    enum Busy: Error { case wait(Double?) }
+
+    static func retryAfter(_ value: String?) -> Double? {
+        guard let v = value?.trimmingCharacters(in: .whitespaces), let s = Double(v), s >= 0 else { return nil }
+        return s
+    }
+
+    private static func getOnce(_ url: URL) async throws -> [String: Any] {
         var req = URLRequest(url: url, timeoutInterval: 20)
         req.setValue("Passage/\(appVersion) (https://github.com/framewright-hub/passage)", forHTTPHeaderField: "User-Agent")
         let data: Data, resp: URLResponse
@@ -48,6 +72,7 @@ enum Crossref {
         catch { throw LookupError.network(error.localizedDescription) }
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         if code == 404 { throw LookupError.notFound }
+        if code == 429 || code == 503 { throw Busy.wait(retryAfter((resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After"))) }
         guard code == 200 else { throw LookupError.network("HTTP \(code)") }
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw LookupError.badAnswer }
         return json

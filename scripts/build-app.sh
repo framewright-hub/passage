@@ -27,6 +27,8 @@ fi
 [[ -x $BIN ]] || { echo "build failed" >&2; exit 1; }
 
 VERSION="$(tr -d ' \n' < VERSION)"
+# public half of the update signing key (scripts/update-key.swift); empty in development builds
+UPDATE_KEY="$( [[ -f packaging/update-key.pub ]] && tr -d ' \n' < packaging/update-key.pub || true )"
 BUILD="$(date +%Y%m%d%H%M)"
 OUT=build/app.noindex
 APP=$OUT/Passage.app
@@ -96,6 +98,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$BUILD</string>
   <key>CFBundleIconFile</key><string>Passage</string>
+  <key>PassageUpdateKey</key><string>$UPDATE_KEY</string>
   <key>NSHumanReadableCopyright</key><string>Passage by Framewright.</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
   <key>ITSAppUsesNonExemptEncryption</key><false/>
@@ -118,9 +121,11 @@ PLIST
 # Sign with the local identity when it has been set up (scripts/setup-signing.sh): every build then has the
 # same identity, so permissions survive rebuilds and the in-app updater accepts the next release.
 # Without it the build is signed ad hoc, and in-app updates refuse to install (nothing is changed).
+# Both run with the Hardened Runtime (--options runtime). The bundle holds one executable and no nested code,
+# so --deep (deprecated for signing) is not used; anything nested later must be signed on its own first.
 if [[ $FLAVOR == appstore ]]; then
   xattr -cr "$APP"   # App Store Connect rejects files with the quarantine attribute
-  codesign --force --deep --options runtime --entitlements packaging/Passage-AppStore.entitlements --sign - "$APP" >/dev/null
+  codesign --force --options runtime --entitlements packaging/Passage-AppStore.entitlements --sign - "$APP" >/dev/null
   echo "Built $APP (App Store variant $VERSION, sandboxed, ad hoc signed for local testing)"
   unregister
   exit 0
@@ -129,10 +134,10 @@ SIGN_KEYCHAIN="$HOME/Library/Keychains/passage-signing.keychain-db"
 SIGN_PW="$HOME/.config/passage/signing-keychain-password"
 if [[ -f "$SIGN_KEYCHAIN" && -f "$SIGN_PW" ]]; then
   security unlock-keychain -p "$(cat "$SIGN_PW")" "$SIGN_KEYCHAIN"
-  codesign --force --deep --keychain "$SIGN_KEYCHAIN" --sign "Passage Local Signing" "$APP" >/dev/null
+  codesign --force --options runtime --entitlements packaging/Passage-Direct.entitlements --keychain "$SIGN_KEYCHAIN" --sign "Passage Local Signing" "$APP" >/dev/null
   echo "Signed with Passage Local Signing"
 else
-  codesign --force --deep --sign - "$APP" >/dev/null
+  codesign --force --options runtime --entitlements packaging/Passage-Direct.entitlements --sign - "$APP" >/dev/null
   echo "Signed ad hoc (run scripts/setup-signing.sh once for a stable identity)"
 fi
 echo "Built $APP ($VERSION, build $BUILD, $(du -sh "$APP" | cut -f1))"

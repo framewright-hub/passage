@@ -202,7 +202,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         BibExport.shared.start(lib: lib)
         SampleLibrary.upgradeIfNeeded(lib: lib)
         if env0["PASSAGE_SHOW"] == nil && env0["PASSAGE_WINDOW_SECTION"] == nil {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { Setup.shared.openOnFirstLaunch(lib: self.lib) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                Setup.shared.openOnFirstLaunch(lib: self.lib)
+                Setup.shared.introducePrivacyIfNeeded()
+            }
         }
         Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { _ in Updater.shared.checkAutomaticallyIfDue() }
 
@@ -443,7 +446,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         NSApp.activate()
         NSApp.orderFrontStandardAboutPanel(options: [
             .applicationName: "Passage: Find and Cite",
-            .credits: NSAttributedString(string: "Find the passage you remember and cite it. Everything stays on your Mac.\nby Framewright",
+            .credits: NSAttributedString(string: "Find the passage you remember and cite it. Your library stays on your Mac; Settings > Privacy shows anything that can be sent.\nby Framewright",
                                          attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]),
         ])
     }

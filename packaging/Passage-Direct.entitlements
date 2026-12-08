@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- The direct (GitHub) build runs with the Hardened Runtime and no exceptions: no JIT, no unsigned memory,
+       no outside libraries, no DYLD variables. The one entitlement below is the resource access the Hardened Runtime
+       requires for EventKit (reading due dates and draft deadlines in Reminders and Calendar, off until turned on). -->
+  <key>com.apple.security.personal-information.calendars</key><true/>
+</dict>
+</plist>

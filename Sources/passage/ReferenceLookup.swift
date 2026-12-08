@@ -6,7 +6,12 @@ final class ReferenceLookup: ObservableObject {
     static let shared = ReferenceLookup()
 
     /// true once the student agreed not to be asked before each lookup
-    @Published var allowed: Bool { didSet { UserDefaults.standard.set(allowed, forKey: "crossref.allowed") } }
+    @Published var allowed: Bool {
+        didSet {
+            UserDefaults.standard.set(allowed, forKey: "crossref.allowed")
+            if allowed { Consents.record("crossref.allowed") } else { Consents.revoke("crossref.allowed") }
+        }
+    }
     @Published var count = 0
     @Published var looking: Set<String> = []
     /// what was found, shown for the student to confirm
@@ -43,6 +48,7 @@ final class ReferenceLookup: ObservableObject {
     /// Looks the paper up; `done` gets a proposal, nil when Crossref has nothing to add, or the error.
     func find(_ key: String, lib: Library, done: @escaping (Result<Proposal?, Error>) -> Void) {
         guard let base = lib.refs[key], ensureConsent() else { return }
+        Activity.shared.record(to: "Crossref", "details of one paper (\(base.doi != nil ? "its DOI" : "title, first author and year"))")
         looking.insert(key)
         Task {
             let result: Result<Proposal?, Error>

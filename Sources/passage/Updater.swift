@@ -10,6 +10,7 @@ struct ReleaseInfo {
     let notes: String
     let zipURL: URL?
     let checksumURL: URL?
+    var signatureURL: URL? = nil
 }
 
 /// Looks for a newer release on GitHub and installs it on request (same design as OneDisplay).
@@ -31,9 +32,15 @@ final class Updater: ObservableObject {
     @Published var release: ReleaseInfo?
     @Published var checking = false
     @Published var stage: Stage = .idle
-    @Published var autoCheck: Bool = UserDefaults.standard.object(forKey: "autoUpdateCheck") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(autoCheck, forKey: "autoUpdateCheck") }
+    /// Off until the student chooses (Setup > Privacy, Settings > Privacy or Settings > Updates): no connection before consent.
+    @Published var autoCheck: Bool = UserDefaults.standard.object(forKey: "autoUpdateCheck") as? Bool ?? false {
+        didSet {
+            UserDefaults.standard.set(autoCheck, forKey: "autoUpdateCheck")
+            if autoCheck { Consents.record("autoUpdateCheck") } else { Consents.revoke("autoUpdateCheck", keepValue: true) }
+        }
     }
+    /// Whether the student has chosen yet. Until then neither choice is shown as selected.
+    var decided: Bool { UserDefaults.standard.object(forKey: "autoUpdateCheck") != nil }
 
     var busy: Bool { stage == .downloading || stage == .verifying || stage == .installing }
     var lastCheck: Date? {
@@ -71,7 +78,8 @@ final class Updater: ObservableObject {
                         .flatMap { $0["browser_download_url"] as? String }.flatMap(URL.init(string:)).flatMap { isReleaseAsset($0) ? $0 : nil }
                 }
                 found = ReleaseInfo(version: tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV ")),
-                                    notes: (json["body"] as? String) ?? "", zipURL: asset(".zip"), checksumURL: asset(".zip.sha256"))
+                                    notes: (json["body"] as? String) ?? "", zipURL: asset(".zip"), checksumURL: asset(".zip.sha256"),
+                                    signatureURL: asset(".zip.sig"))
             }
             else { message = "The answer from GitHub could not be read." }
             DispatchQueue.main.async { completion(found, message) }
@@ -89,6 +97,7 @@ final class Updater: ObservableObject {
         guard !checking else { return }
         checking = true
         if manual { status = "Checking…" }
+        Activity.shared.record(to: "GitHub", manual ? "request for the list of Passage releases (Check Now)" : "daily request for the list of Passage releases")
         Updater.fetchLatest { [weak self] found, error in
             guard let self else { return }
             self.checking = false
@@ -158,6 +167,15 @@ final class Updater: ObservableObject {
         let expected = sumText.split(whereSeparator: { $0 == " " || $0 == "\n" }).first.map(String.init)?.lowercased() ?? ""
         let actual = SHA256.hash(data: zipData).map { String(format: "%02x", $0) }.joined()
         guard expected.count == 64, expected == actual else { return "The download does not match its checksum." }
+        // The checksum comes from the same release, so it only catches a broken download. The Ed25519 signature is made
+        // with a key that never leaves Framewright's own storage, so a release changed by anyone else is refused (C2).
+        if let key = updateKey {
+            guard let sigURL = release.signatureURL, isReleaseAsset(sigURL), let sig = fetch(sigURL), sig.count < 1024,
+                  let sigText = String(data: sig, encoding: .utf8),
+                  ed25519Valid(zipData, signature: sigText, publicKey: key) else {
+                return "The download is not signed by Framewright, so it was not installed. Download Passage from the release page instead."
+            }
+        }
         let zip = work.appendingPathComponent("update.zip")
         guard (try? zipData.write(to: zip)) != nil, run("/usr/bin/ditto", ["-x", "-k", zip.path, work.path]) == 0 else {
             return "The download could not be unpacked."
@@ -187,6 +205,20 @@ final class Updater: ObservableObject {
         guard (try? helper.run()) != nil else { return "The installer could not be started." }
         keepWork = true
         return nil
+    }
+
+    /// The public half of Framewright's update key, put into Info.plist by scripts/build-app.sh from
+    /// packaging/update-key.pub. Builds without it (development) rely on the checksum and code signature alone.
+    static var updateKey: String? {
+        (Bundle.main.object(forInfoDictionaryKey: "PassageUpdateKey") as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Whether `signature` (base64) is a valid Ed25519 signature of `data` for `publicKey` (base64, 32 bytes).
+    static func ed25519Valid(_ data: Data, signature: String, publicKey: String) -> Bool {
+        guard let k = Data(base64Encoded: publicKey.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let s = Data(base64Encoded: signature.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let key = try? Curve25519.Signing.PublicKey(rawRepresentation: k) else { return false }
+        return key.isValidSignature(s, for: data)
     }
 
     private static func fetch(_ url: URL) -> Data? {

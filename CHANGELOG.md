@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.0 (not released yet)
+
+A security and privacy update after a full audit of the Mac app.
+
+- Privacy Center in Settings > Privacy: every feature that can send something off this Mac in one place, each with how it works, what it sends, to whom and what you get by turning it on. Each one can be turned off, the consent date is shown, and Stop All Sending turns everything off at once. A list shows what was sent in the last 30 days, and a second one what Passage keeps on this Mac, with buttons to delete it.
+- Setup has a new Privacy step. Nothing is switched on for you: checking for updates is now off until you turn it on (before 0.6.0 it was on by default).
+- Updates: an update must carry a valid Ed25519 signature from Framewright before it is installed, in addition to the checksum and the code signature. The app is signed with the Hardened Runtime.
+- AI helper: Ollama models marked cloud count as sending, not as "on this Mac", and are never picked automatically. Codex runs with its tools, web search and your own Codex settings turned off. Setup offers three plain choices: no AI, on this Mac, or a company.
+- AI features that need a helper (fill the matrix, organize) explain what is missing and open the AI settings, instead of a greyed-out button.
+- Reminders and Calendar show which account (iCloud, Google, Exchange, this Mac) a list or calendar belongs to.
+- Claude and ChatGPT connection: Passage notices when the entry points to another copy of the app and offers Update or Remove.
+- Search: titles, author lines, headings, page numbers and running heads are no longer indexed as passages, so results are the text itself. The library is reindexed once after the update.
+- Check: a citation with a page that the PDF does not have is reported (for example p. 9 of a two-page PDF).
+- Result card: Copy Quote and Citation and Add to Draft stay as buttons; the other copy options moved to a More menu.
+- Reading List and draft deadlines: dates show as "7 Dec 2026" with a calendar to change them, instead of 7/12/2026, which reads as 12 July in the US.
+- Literature Matrix: columns fit the window; right-click a column header to hide one. Hidden columns and widths are remembered, and the CSV export keeps every column.
+- Move for Me: when Passage is not in Applications, one button copies it there, opens the new copy and puts the old one in the Trash. A Passage already in Applications is replaced only after asking.
+- Crossref: when Crossref is busy, Passage waits and tries again (up to three times) instead of failing at once.
+- Anthropic: Claude Haiku is sent without the server-side fallback, which it does not have.
+- API keys: saved in the data protection keychain when the build allows it, otherwise in the login keychain as before. Question history moved from the preferences file to a private file (readable only by you).
+
 ## 0.5.3
 
 - Dashboard, sample library: after Hide, the "Seven things to try" heading stays with a Show button that brings the steps back. Before, only reinstalling the sample library did.

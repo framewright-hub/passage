@@ -131,7 +131,7 @@ struct FindInPassageIntent: AppIntent {
 
 struct QuoteFromPassageIntent: AppIntent {
     static let title: LocalizedStringResource = "Quote from Passage"
-    static let description = IntentDescription("Finds the best passage in your library for a description and returns it with its citation, in the citation style chosen in Passage. Nothing leaves your Mac.")
+    static let description = IntentDescription("Finds the best passage in your library for a description and returns it with its citation, in the citation style chosen in Passage. Passage sends nothing; the shortcut decides where the result goes.")
 
     @Parameter(title: "Description", requestValueDialog: "What do you remember of the passage?")
     var text: String

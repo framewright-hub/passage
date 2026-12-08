@@ -403,8 +403,7 @@ struct PaperDetails: View {
                     label("Deadline")
                     HStack {
                         if let d = Self.iso.date(from: model.meta("deadline")) {
-                            DatePicker("", selection: Binding(get: { d }, set: { model.setMeta("deadline", Self.iso.string(from: $0)) }),
-                                       displayedComponents: .date).labelsHidden().fixedSize()
+                            DateField(date: Binding(get: { d }, set: { model.setMeta("deadline", Self.iso.string(from: $0)) }))
                             Button("Remove") { model.setMeta("deadline", "") }.controlSize(.small)
                         } else {
                             Button("Set a deadline") {

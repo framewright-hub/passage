@@ -97,6 +97,13 @@ final class Library: ObservableObject {
                 if let s = try? Store(path: self.indexPath), let m = s.meta("model"), m != e.name {
                     for ext in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: self.indexPath + ext) }
                 }
+                // an index read by an older version of the PDF reader (headings and author lines in quotes) is read again
+                else if let s = try? Store(path: self.indexPath), s.meta("model") != nil, s.meta("extract") != Extract.version {
+                    for ext in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: self.indexPath + ext) }
+                    DispatchQueue.main.async {
+                        self.lastSummary = "Reading your library again: quotes now leave out page headings and author lines."
+                    }
+                }
                 self.embedder = e
                 self.reloadOnQueue()
                 DispatchQueue.main.async { self.startIndexing() }
@@ -168,6 +175,7 @@ final class Library: ObservableObject {
             do {
                 let store = try Store(path: path)
                 try store.setMeta("model", embedder.name)
+                try store.setMeta("extract", Extract.version)
                 let stats = try Indexer.run(store: store, embedder: embedder, pdfs: pdfs, zotero: zotero, notes: notes,
                                             progress: { done, total in
                     DispatchQueue.main.async { self.progressDone = done; self.progressTotal = total }

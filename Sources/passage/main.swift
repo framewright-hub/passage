@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import AppKit
 
@@ -57,7 +58,7 @@ func embedder(for store: Store, indexing: Bool) throws -> Embedder {
         fail("this index was built with \(stored); use that --model or a new --db")
     }
     let e = try Embedder(model: wanted)
-    if indexing { try store.setMeta("model", wanted) }
+    if indexing { try store.setMeta("model", wanted); try store.setMeta("extract", Extract.version) }
     return e
 }
 
@@ -176,7 +177,37 @@ do {
         let block = Citation.quote(long, citation: "(Smith, 2021, p. 4)", format: "apa")
         let okBlock = !block.contains("\u{201C}") && block.hasSuffix("end. (Smith, 2021, p. 4)")
         print(okBlock ? "ok   " : "FAIL ", "block quote of 46 words: no quotation marks, citation after the period"); if okBlock { ok += 1 }
-        print("\(ok)/\(cases.count + 2) passed")
+        // D1: page headings, author lines and running heads stay out of quotes
+        var extra = 0
+        func expect(_ name: String, _ good: Bool) { extra += 1; print(good ? "ok   " : "FAIL ", name); if good { ok += 1 } }
+        let page1 = ["Expert Testimony and Juror Reasoning", "Mei Chen and Daniel Okafor", "University of Somewhere",
+                     "Abstract", "Many courts now read jurors their instructions before the", "trial begins. Jurors weighed the evidence.",
+                     "1. Introduction", "Courts differ in how they instruct", "jurors about expert evidence.", "3"]
+        let body1 = Extract.clean(Extract.bodyLines(page1, firstPage: true).joined(separator: "\n"))
+        expect("first page starts at the abstract text", body1.hasPrefix("Many courts now read jurors"))
+        expect("author line and headings left out", !body1.contains("Okafor") && !body1.contains("Introduction") && !body1.contains("Abstract"))
+        expect("page number left out", !body1.hasSuffix(" 3"))
+        let inline = Extract.bodyLines(["Many courts now read jurors.", "Abstract: Courts differ in how they", "instruct jurors."], firstPage: true)
+        expect("abstract on the same line keeps its text", inline.first == "Courts differ in how they")
+        let mid = ["The findings were first reported by", "Smith and Lee", "Okafor in 2019 and confirmed later."]
+        expect("short line inside a paragraph kept", Extract.bodyLines(mid, firstPage: false).count == 3)
+        let column = ["Jurors in the second group", "Read the expert report before", "the trial began and rated it."]
+        expect("first line of a narrow column kept", Extract.bodyLines(column, firstPage: false).count == 3)
+        let sections = ["The sample is described below.", "2. Method", "Participants", "Forty students took part in the study and were paid."]
+        expect("two headings in a row left out", Extract.bodyLines(sections, firstPage: false) == [sections[0], sections[3]])
+        let bodies = ["Jurors read the report twice.", "Experts disagreed on the method.", "The court ruled in March.", "Nobody appealed the verdict."]
+        let pages = (1...4).map { ["Journal of Legal Psychology, Vol. \($0)", bodies[$0 - 1], "Downloaded by Somebody \($0)"] }
+        let rep = Extract.repeatedLines(pages)
+        expect("running head and footer found", rep.contains(Extract.lineKey("Journal of Legal Psychology, Vol. 9")) && rep.count == 2)
+        expect("running head left out", Extract.bodyLines(pages[1], firstPage: false, repeated: rep) == [bodies[1]])
+        // D2: a page that is not in the cited PDF, quoted or not
+        let cites = Checker.pagedCitations(in: "Shown before [@rossi2021bias, p. 9]. Also [see @a, pp. 3\u{2013}4; @b, p. 7] and [@c].")
+        expect("citations with pages found", cites.map { "\($0.key) \($0.page)" } == ["rossi2021bias 9", "a 3\u{2013}4", "b 7"])
+        expect("page 9 of a 2-page PDF is an error", Checker.pageProblem("9", labels: ["1", "1", "2"])?.sure == true)
+        expect("page within the PDF passes", Checker.pageProblem("2", labels: ["1", "2"]) == nil)
+        expect("journal numbering only warns", Checker.pageProblem("12", labels: ["245", "246"])?.sure == false)
+        expect("page labels that are not numbers are not judged", Checker.pageProblem("9", labels: ["i", "ii"]) == nil)
+        print("\(ok)/\(cases.count + 2 + extra) passed")
 
     case "security-selftest":   // checks the input handling that keeps outside data (links, PDFs, servers, AI answers) harmless
         var passed = 0, failed = 0
@@ -192,6 +223,49 @@ do {
               == AIProvider.custom.consentKey("ai.consent", server: "https://uni.example.edu/other")
               && AIProvider.custom.consentKey("ai.consent", server: "https://uni.example.edu/v1")
               != AIProvider.custom.consentKey("ai.consent", server: "https://evil.example.com/v1"))
+        check("consent: Ollama cloud models have their own permission",
+              AIProvider.ollama.consentKey("ai.consent", server: "", model: "gpt-oss:120b-cloud") == "ai.consent.ollama-cloud"
+              && AIProvider.ollama.recipient(model: "qwen3-coder:480b-cloud") != nil
+              && AIProvider.ollama.recipient(model: "deepseek-v3.1:671b-cloud") != nil
+              && AIProvider.ollama.recipient(model: "llama3.2:3b") == nil
+              && AIProvider.isOllamaCloud("kimi-k2:1t-cloud") && !AIProvider.isOllamaCloud("cloudy-llama"))
+        Consents.record("selftest.consent")
+        let recorded = Consents.given("selftest.consent") && Consents.date("selftest.consent") != nil
+        Consents.revoke("selftest.consent")
+        check("consent: recorded with a date and fully withdrawn", recorded && !Consents.given("selftest.consent") && Consents.date("selftest.consent") == nil)
+        check("consent: names shown in Settings > Privacy", Consents.describe("ai.consent.organize.anthropic").use == "Organize with AI"
+              && Consents.describe("ai.consent.ollama-cloud").to.contains("ollama.com")
+              && Consents.describe("ai.consent.custom.uni.example.edu").to.contains("uni.example.edu"))
+        // C2: update signatures
+        let signer = Curve25519.Signing.PrivateKey(), zip = Data("Passage-9.9.9.zip".utf8)
+        let pub = signer.publicKey.rawRepresentation.base64EncodedString()
+        let sig = try! signer.signature(for: zip).base64EncodedString()
+        check("update: valid Ed25519 signature accepted", Updater.ed25519Valid(zip, signature: sig, publicKey: pub))
+        check("update: changed file refused", !Updater.ed25519Valid(zip + Data([0]), signature: sig, publicKey: pub))
+        check("update: other key refused", !Updater.ed25519Valid(zip, signature: sig, publicKey: Curve25519.Signing.PrivateKey().publicKey.rawRepresentation.base64EncodedString()))
+        check("update: garbage signature refused", !Updater.ed25519Valid(zip, signature: "not base64", publicKey: pub))
+        // E4: Move for Me copies the app and keeps an older copy in the Trash
+        let mv = FileManager.default.temporaryDirectory.appendingPathComponent("passage-move-\(UUID().uuidString)")
+        let src = mv.appendingPathComponent("from/Fake.app"), dst = mv.appendingPathComponent("Apps")
+        try? FileManager.default.createDirectory(at: src.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: dst.appendingPathComponent("Fake.app"), withIntermediateDirectories: true)
+        try? "new".write(to: src.appendingPathComponent("Contents/v"), atomically: true, encoding: .utf8)
+        let moved = AppMover.copy(src, into: dst)
+        check("move: app copied, older copy replaced", moved == .moved(dst.appendingPathComponent("Fake.app"))
+              && (try? String(contentsOf: dst.appendingPathComponent("Fake.app/Contents/v"), encoding: .utf8)) == "new"
+              && (try? FileManager.default.contentsOfDirectory(atPath: dst.path))?.count == 1)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dst.path)
+        check("move: read-only folder asks for Finder", AppMover.copy(src, into: dst) == .needsAdmin)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dst.path)
+        try? FileManager.default.removeItem(at: mv)
+        // C4: Retry-After
+        check("crossref: Retry-After read", Crossref.retryAfter(" 5 ") == 5 && Crossref.retryAfter("Wed, 21 Oct") == nil && Crossref.retryAfter(nil) == nil)
+        // E1: an MCP entry left by another copy of Passage
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("passage-selftest-\(UUID().uuidString).toml")
+        try? "[mcp_servers.passage]\ncommand = \"/Old/Passage.app/Contents/MacOS/Passage\"\nargs = [\"mcp\"]\n".write(to: tmp, atomically: true, encoding: .utf8)
+        check("mcp: entry of another copy found", MCPInstall.codexCommand(at: tmp) == "/Old/Passage.app/Contents/MacOS/Passage"
+              && !MCPInstall.pointsHere(MCPInstall.codexCommand(at: tmp)) && MCPInstall.pointsHere(MCPInstall.command))
+        try? FileManager.default.removeItem(at: tmp)
         check("address with a password refused", AIClient.addressProblem("https://user:secret@example.edu/v1") != nil)
         check("not an address refused", AIClient.addressProblem("example edu") != nil && AIClient.addressProblem("file:///etc/passwd") != nil)
         check("custom provider refuses http before sending", (try? AIClient(provider: .custom, model: "m", baseURL: "http://example.edu/v1").endpoint()) == nil)

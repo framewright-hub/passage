@@ -72,6 +72,7 @@ final class Study: ObservableObject {
         guard ai.ensureConsent() else { status = "Not sent: permission was not given."; return }
         filling.insert(key); status = "Reading \(doc.title)…"
         let path = Library.shared.indexPath, client = ai.client
+        if let to = ai.recipient { Activity.shared.record(to: to, "passages from \u{201C}\(doc.title)\u{201D} to fill the matrix") }
         DispatchQueue.global(qos: .userInitiated).async {
             let chosen = AIPrompts.matrixPassages((try? Store(path: path).passages(docID: doc.id)) ?? [])
             Task {
@@ -125,9 +126,10 @@ struct MatrixSidebar: View {
                 .font(.callout).foregroundStyle(.secondary)
             LabeledContent("Rows with findings", value: "\(filled) of \(papers.count)")
             Button {
+                guard AIGate.ready("Fill Empty Rows with AI") else { return }
                 for d in papers where study.entry(d.citekey).findings.isEmpty { study.fill(d) }
             } label: { Label("Fill Empty Rows with AI", systemImage: "sparkles") }
-            .disabled(Assistant.shared.provider == .off || !study.filling.isEmpty)
+            .disabled(!study.filling.isEmpty)
             if !study.filling.isEmpty {
                 HStack { ProgressView().controlSize(.small); Text("\(study.filling.count) papers in progress").font(.caption) }
             }
@@ -145,9 +147,13 @@ struct MatrixTable: View {
     @ObservedObject var study: Study
     @ObservedObject var lib: Library
     var papers: [DocRow] { lib.docs.filter { !$0.isNote } }
+    /// Hidden columns and widths, kept between launches. Right-click a column header to hide or show a column,
+    /// as in Finder; the CSV export always has every column (audit 0.6.0, D6).
+    @AppStorage("matrix.columns") private var savedColumns = Data()
+    @State private var columns = TableColumnCustomization<DocRow>()
 
     var body: some View {
-        Table(papers, selection: $study.selected.mapToID(papers)) {
+        Table(papers, selection: $study.selected.mapToID(papers), columnCustomization: $columns) {
             TableColumn("Study") { d in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
@@ -156,20 +162,21 @@ struct MatrixTable: View {
                     }
                     Text(d.title).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
-            }.width(min: 160, ideal: 200)
-            TableColumn("Sample") { d in cell(d, \.sample) }.width(min: 120, ideal: 170)
-            TableColumn("Method") { d in cell(d, \.method) }.width(min: 120, ideal: 170)
-            TableColumn("Findings") { d in cell(d, \.findings) }.width(min: 150, ideal: 230)
-            TableColumn("Notes") { d in cell(d, \.notes) }.width(min: 100, ideal: 150)
+            }.width(min: 160, ideal: 200).customizationID("study").disabledCustomizationBehavior(.visibility)
+            TableColumn("Sample") { d in cell(d, \.sample) }.width(min: 90, ideal: 150).customizationID("sample")
+            TableColumn("Method") { d in cell(d, \.method) }.width(min: 90, ideal: 150).customizationID("method")
+            TableColumn("Findings") { d in cell(d, \.findings) }.width(min: 110, ideal: 210).customizationID("findings")
+            TableColumn("Notes") { d in cell(d, \.notes) }.width(min: 90, ideal: 150).customizationID("notes")
             TableColumn("") { d in
                 if study.filling.contains(d.citekey) { ProgressView().controlSize(.small) }
                 else {
-                    Button { study.fill(d) } label: { Image(systemName: "sparkles") }
+                    Button { if AIGate.ready("Fill with AI") { study.fill(d) } } label: { Image(systemName: "sparkles") }
                         .buttonStyle(.borderless).help("Fill this row with AI from the paper's passages")
-                        .disabled(Assistant.shared.provider == .off)
                 }
-            }.width(28)
+            }.width(28).customizationID("ai").disabledCustomizationBehavior(.visibility)
         }
+        .onAppear { if let c = try? JSONDecoder().decode(TableColumnCustomization<DocRow>.self, from: savedColumns) { columns = c } }
+        .onChange(of: columns) { _, c in if let d = try? JSONEncoder().encode(c) { savedColumns = d } }
     }
 
     func cell(_ d: DocRow, _ path: WritableKeyPath<StudyEntry, String>) -> some View {
@@ -199,7 +206,7 @@ struct ReadingList: View {
                     HStack {
                         Text(d.byline).lineLimit(1)
                         Spacer()
-                        if let due = e.due { Text(due.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(due < Calendar.current.startOfDay(for: Date()) ? Appearance.shared.danger : .secondary) }
+                        if let due = e.due { Text(DateField.text(due)).foregroundStyle(due < Calendar.current.startOfDay(for: Date()) ? Appearance.shared.danger : .secondary) }
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }
@@ -248,7 +255,9 @@ struct ReadingDetail: View {
                     .pickerStyle(.segmented)
                     HStack {
                         if let due = e.due {
-                            DatePicker("Read by", selection: Binding(get: { due }, set: { study.setDue(key, $0) }), displayedComponents: .date)
+                            Text("Read by")
+                            DateField(date: Binding(get: { due }, set: { study.setDue(key, $0) }))
+                            Spacer()
                             Button("Clear") { study.setDue(key, nil) }
                         } else {
                             Text("No due date").foregroundStyle(.secondary)
@@ -265,8 +274,8 @@ struct ReadingDetail: View {
                     TextField("Findings", text: study.binding(key, \.findings), axis: .vertical)
                     TextField("Notes", text: study.binding(key, \.notes), axis: .vertical)
                     HStack {
-                        Button { study.fill(d) } label: { Label("Fill with AI", systemImage: "sparkles") }
-                            .disabled(Assistant.shared.provider == .off || study.filling.contains(key))
+                        Button { if AIGate.ready("Fill with AI") { study.fill(d) } } label: { Label("Fill with AI", systemImage: "sparkles") }
+                            .disabled(study.filling.contains(key))
                         if study.filling.contains(key) { ProgressView().controlSize(.small) }
                         if e.aiFilled { Text("Filled by AI: check against the paper").font(.caption).foregroundStyle(.purple) }
                         Spacer()
@@ -304,11 +313,32 @@ struct MatrixHeader: View {
             }
             if !study.status.isEmpty { Text(study.status).font(look.ui(12)).foregroundStyle(.secondary).lineLimit(1) }
             Button {
+                guard AIGate.ready("Fill Empty Rows with AI") else { return }
                 for d in papers where study.entry(d.citekey).findings.isEmpty { study.fill(d) }
             } label: { Label("Fill Empty Rows with AI", systemImage: "sparkles") }
-            .disabled(Assistant.shared.provider == .off || !study.filling.isEmpty)
+            .disabled(!study.filling.isEmpty)
             Button { study.exportCSV(docs: papers) } label: { Label("Export CSV", systemImage: "tablecells") }
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
+    }
+}
+
+
+/// A date shown as "7 Dec 2026" (in the order the system settings use) with a calendar to change it. The numeric
+/// field of DatePicker shows 7/12/2026, which is 7 December in Europe and 12 July in the US: too easy to misread
+/// for a deadline (audit 0.6.0, D5).
+struct DateField: View {
+    @Binding var date: Date
+    @State private var open = false
+
+    static func text(_ d: Date) -> String { d.formatted(.dateTime.day().month(.abbreviated).year()) }
+
+    var body: some View {
+        Button { open = true } label: { Label(Self.text(date), systemImage: "calendar") }
+            .help("Change the date")
+            .popover(isPresented: $open, arrowEdge: .bottom) {
+                DatePicker("", selection: $date, displayedComponents: .date)
+                    .datePickerStyle(.graphical).labelsHidden().padding()
+            }
     }
 }

@@ -193,7 +193,8 @@ struct AISettingsSection: View {
                 Text("Off. Nothing leaves this Mac.").font(.callout).foregroundStyle(.secondary)
             }
         }
-        .onAppear { ai.detect(); ai.refresh() }
+        // Opening this page starts no other program and contacts no company: see Assistant.detect.
+        .onAppear { ai.detect(); ai.checkPlan(ai.provider); ai.refresh() }
     }
 
     // MARK: what is chosen now
@@ -231,7 +232,7 @@ struct AISettingsSection: View {
                     GridRow { Text("Model").foregroundStyle(.secondary); Text(modelText) }
                     GridRow {
                         Text("Sent out").foregroundStyle(.secondary)
-                        Text(p.company.map { "Questions and the passages found for them go to \($0)." } ?? "Nothing. It runs on this Mac.")
+                        Text(ai.recipient.map { "Questions and the passages found for them go to \($0)." } ?? "Nothing. It runs on this Mac.")
                     }
                     if p.needsKey {
                         GridRow { Text("Key").foregroundStyle(.secondary); Text(ai.hasKey(p) ? "Saved in your Keychain" : "Not saved yet") }
@@ -288,7 +289,9 @@ struct AISettingsSection: View {
                     Text(p.label + (ai.ready[p]?.ok == true ? "  \u{2713}" : "")).tag(p)
                 }
             }
-            if m == .onMac || m == .plan { Button { ai.detect() } label: { Image(systemName: "arrow.clockwise") }.help("Check again") }
+            if m == .onMac || m == .plan {
+                Button { ai.detect(); ai.checkPlan(ai.provider) } label: { Image(systemName: "arrow.clockwise") }.help("Check again")
+            }
             Button("Turn Off") { ai.provider = .off }
         }
     }
@@ -343,11 +346,11 @@ struct AISettingsSection: View {
                 .foregroundStyle(ai.statusOK == true ? Appearance.shared.success : ai.statusOK == false ? Appearance.shared.danger : .secondary)
                 .font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
-        if p.company == nil {
-            Text("Runs on this Mac: your library never leaves it.").font(.caption).foregroundStyle(.secondary)
-        } else {
-            Text("Only your question and the passages found for it go to \(p.company!). You are asked once before the first request.")
+        if let to = ai.recipient {
+            Text("Only your question and the passages found for it go to \(to). You are asked before the first request, and Settings > Privacy shows and stops it.")
                 .font(.caption).foregroundStyle(.secondary)
+        } else {
+            Text("Runs on this Mac: your library never leaves it.").font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -375,16 +378,27 @@ struct AISettingsSection: View {
                 } else {
                     Picker("Model", selection: Binding(get: { ai.model }, set: { ai.model = $0 })) {
                         if !list.contains(ai.model) && !ai.model.isEmpty { Text(ai.model).tag(ai.model) }
-                        ForEach(list, id: \.self) { m in Text(m + (m.hasSuffix(":free") || m == "openrouter/free" ? "  (free)" : "")).tag(m) }
+                        ForEach(list, id: \.self) { m in
+                            Text(m + (m.hasSuffix(":free") || m == "openrouter/free" ? "  (free)" : "")
+                                   + (p == .ollama && AIProvider.isOllamaCloud(m) ? "  (runs on ollama.com)" : "")).tag(m)
+                        }
                     }
                 }
-                Button { ai.loadModels(p) } label: { Image(systemName: "arrow.clockwise") }.help("Load the model list")
+                Button { if ai.ensureConsent(for: p) { ai.loadModels(p) } } label: { Image(systemName: "arrow.clockwise") }
+                    .help(p.company == nil ? "Load the model list" : "Load the model list from \(p.company!) (asks first)")
                 if ai.loadingModels { ProgressView().controlSize(.small) }
             }
-            if list.isEmpty && (p.method == .onMac || ai.hasKey(p) || p == .openrouter) {
+            if list.isEmpty && p.company != nil && !ai.hasConsent(p) {
+                Text("The model list comes from \(p.company!). Press the refresh button to load it; Passage asks first. Or type a model name.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if list.isEmpty && (p.method == .onMac || ai.hasKey(p) || p == .openrouter) {
                 Text(p.method == .onMac ? "No models found yet. Start the app and download a model, then press the refresh button."
                                         : "The model list could not be read; type a model name instead.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            if p == .ollama && AIProvider.isOllamaCloud(ai.model) {
+                Label("This model runs on ollama.com, not on this Mac. Passage asks before sending anything.", systemImage: "cloud")
+                    .font(.caption).foregroundStyle(.orange)
             }
         }
     }

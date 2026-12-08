@@ -68,13 +68,14 @@ final class Organizer: ObservableObject, @unchecked Sendable {
         items = []; message = ""; progress = "Reading titles\u{2026}"
         phase = .asking; open = true
         let client = ai.client, path = lib.indexPath
+        if let to = ai.recipient { Activity.shared.record(to: to, "titles and first lines of \(docs.count) files, to suggest folders") }
         task = Task { await propose(docs, rootPath: rootPath, indexPath: path, client: client) }
     }
 
     /// Titles and the first lines of files leave the Mac when the AI runs elsewhere: say so and ask first.
     private func consent(_ ai: Assistant) -> Bool {
-        guard let company = ai.provider.company else { return true }
-        let key = ai.provider.consentKey("ai.consent.organize", server: ai.customURL)
+        guard let company = ai.recipient else { return true }
+        let key = ai.provider.consentKey("ai.consent.organize", server: ai.customURL, model: ai.model)
         if UserDefaults.standard.bool(forKey: key) { return true }
         let a = NSAlert()
         a.messageText = "Send file titles to \(company)?"
@@ -85,7 +86,7 @@ final class Organizer: ObservableObject, @unchecked Sendable {
         a.suppressionButton?.title = "Do not ask again for \(company)"
         NSApp.activate()
         guard a.runModal() == .alertFirstButtonReturn else { return false }
-        if a.suppressionButton?.state == .on { UserDefaults.standard.set(true, forKey: key) }
+        if a.suppressionButton?.state == .on { Consents.record(key) }
         return true
     }
 

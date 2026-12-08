@@ -116,10 +116,44 @@ enum Checker {
                                    detail: "\(label) was not found word for word" + (near.map { "; it starts like text on page \($0.0)" } ?? "") + ".", anchor: q.anchor))
             }
         }
+        // every citation with a page, also paraphrases: does that page exist in the cited PDF?
+        let quoted = Set(quotes(in: text).compactMap { q in q.page.map { q.key + "|" + $0 } })
+        var seenPages = Set<String>()
+        for c in pagedCitations(in: text) where !quoted.contains(c.key + "|" + c.page) && seenPages.insert(c.key + "|" + c.page).inserted {
+            guard refs[c.key] != nil, let passages = passagesFor(c.key), !passages.isEmpty else { continue }
+            if let problem = pageProblem(c.page, labels: passages.compactMap(\.pageLabel)) {
+                items.append(.init(level: problem.sure ? .error : .warning,
+                                   title: problem.sure ? "Page \(c.page) does not exist" : "Check the page",
+                                   detail: "@\(c.key), p. \(c.page): " + problem.text, anchor: "@" + c.key))
+            }
+        }
+
         if !items.contains(where: { $0.level != .ok }) {
             items.insert(.init(level: .ok, title: "Ready to hand in", detail: "\(keys.count) works cited, all references complete, all quotes match."), at: 0)
         }
         return items.sorted { $0.level.rawValue > $1.level.rawValue }
+    }
+
+    /// Citations with a page, quoted or not: [@key, p. 9], [see @a, pp. 3-4; @b, p. 7].
+    static func pagedCitations(in text: String) -> [(key: String, page: String)] {
+        let body = Manuscript.parse(text).body
+        let rx = try! NSRegularExpression(pattern: #"@([A-Za-z0-9_:\-]+)\s*,\s*((?:pp?\.|page)\s*[0-9ivxlcIVXLC]+(?:\s*[-\u2013]\s*[0-9ivxlcIVXLC]+)?)"#)
+        let ns = body as NSString
+        return rx.matches(in: body, range: NSRange(location: 0, length: ns.length)).compactMap { m in
+            page(ns.substring(with: m.range(at: 2))).map { (ns.substring(with: m.range(at: 1)), $0) }
+        }
+    }
+
+    /// Whether a cited page can be in the PDF, judged by the page labels its passages carry. Labels are often the
+    /// journal's page numbers (245 to 262), so only numbers are compared: outside a range that starts at 1 the page
+    /// surely does not exist; outside a range that starts later it may be a numbering difference, so only a warning.
+    static func pageProblem(_ cited: String, labels: [String]) -> (sure: Bool, text: String)? {
+        let nums = labels.compactMap { Int($0) }
+        guard nums.count == labels.count, let lo = nums.min(), let hi = nums.max() else { return nil }
+        let parts = cited.replacingOccurrences(of: "\u{2013}", with: "-").split(separator: "-").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        guard !parts.isEmpty, parts.contains(where: { $0 < lo || $0 > hi }) else { return nil }
+        let span = lo == hi ? "page \(lo)" : "pages \(lo) to \(hi)"
+        return lo == 1 ? (true, "the PDF has \(span).") : (false, "the PDF is numbered \(span). Check the page in the published version.")
     }
 
     /// "12" matches page 12; "12–13" matches 12 or 13.

@@ -21,7 +21,7 @@ enum AIMethod: String, CaseIterable, Identifiable {
     }
     var subtitle: String {
         switch self {
-        case .onMac: return "Free and private. Nothing leaves your \(Platform.deviceName)."
+        case .onMac: return "Free and private. Nothing leaves your \(Platform.deviceName), except Ollama models marked cloud."
         case .plan: return "Uses the subscription you already have."
         case .apiKey: return "OpenAI, Claude, DeepSeek, Gemini, OpenRouter (free models) and more."
         }
@@ -86,6 +86,24 @@ enum AIProvider: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Ollama runs models whose name ends in "cloud" on ollama.com, although Passage talks to Ollama on this Mac.
+    static func isOllamaCloud(_ model: String) -> Bool {
+        let m = model.lowercased().trimmingCharacters(in: .whitespaces)
+        return m.hasSuffix("-cloud") || m.hasSuffix(":cloud") || m.contains("-cloud:")
+    }
+
+    /// Who receives the passages with this model. Nil when nothing leaves the Mac.
+    func recipient(model: String) -> String? {
+        if self == .ollama && AIProvider.isOllamaCloud(model) { return "Ollama (ollama.com)" }
+        return company
+    }
+
+    /// Where the permission for this provider and model is remembered. Ollama's cloud models have their own.
+    func consentKey(_ prefix: String, server: String, model: String) -> String {
+        if self == .ollama && AIProvider.isOllamaCloud(model) { return "\(prefix).ollama-cloud" }
+        return consentKey(prefix, server: server)
+    }
+
     /// Where a permission to send is remembered: per provider, and for your own server per host as well,
     /// so pointing Passage at a different server asks again.
     func consentKey(_ prefix: String, server: String) -> String {
@@ -105,7 +123,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         let terms = self == .custom
             ? "The terms of whoever runs that server apply to what it receives."
             : "\(to)'s own terms and privacy policy apply to what it receives."
-        return "When you ask a question or fill the literature matrix, Passage sends your question and the matching passages from your library (up to about 14 short excerpts) to \(to) through \(label). Nothing else from your library is sent. \(terms) You can switch to \(local) or turn the helper off at any time in Settings."
+        return "When you ask a question or fill the literature matrix, Passage sends your question and the matching passages from your library (up to about 14 short excerpts) to \(to) through \(label). \(self == .codex ? "Codex is a coding agent: Passage turns off its tools and gives it an empty folder, but it can still read files on this Mac, so a misleading passage could make it send more. Use it only for papers you may share." : "Nothing else from your library is sent.") \(terms) You can switch to \(local) or turn the helper off at any time in Settings."
     }
 
     /// OpenAI-compatible base URL (chat/completions and models live under it).
@@ -157,7 +175,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .apple: return "Built into the system on a \(Platform.deviceName) with Apple Intelligence. Small model, so answers are shorter; good for questions, less for the literature matrix."
         case .ollama: return "Free app that runs open models (Llama, Qwen, Gemma, DeepSeek and others) on your Mac. Install it, download a model, and Passage finds it."
         case .lmstudio: return "Free app with a model browser. Start its local server (Developer tab) and Passage finds the loaded models."
-        case .codex: return "Uses the Codex program signed in with your ChatGPT account, so answers count towards your ChatGPT plan, not an API bill."
+        case .codex: return "Uses the Codex program signed in with your ChatGPT account, so answers count towards your ChatGPT plan, not an API bill. Experimental: Codex is a coding agent. Passage turns off its shell, web and app tools and runs it in an empty folder with read-only access, but a passage written to mislead an AI could still ask it to read files on this Mac, and the answer goes through OpenAI. For papers you can't share, choose an AI on this Mac."
         case .claudeCode: return "Uses the Claude Code program signed in with your Claude account. Experimental: check that your Claude plan allows use by other apps. The fully supported way is to use Passage inside Claude Desktop (below)."
         case .openrouter: return "One key for hundreds of models, including free ones (the openrouter/free router picks a free model). Free use has daily limits."
         case .deepseek: return "Low cost models; DeepSeek is a Chinese company, so check your university's rules for research data."
@@ -191,22 +209,47 @@ enum AIError: LocalizedError {
 /// API keys live in the login keychain, never in preferences or in the index.
 enum Keychain {
     static let service = "cloud.framewright.passage.ai"
-    static func get(_ account: String) -> String? {
-        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                kSecAttrAccount as String: account, kSecReturnData as String: true]
-        var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
-        return String(data: d, encoding: .utf8)
+
+    /// macOS has two keychains. Only the data protection keychain honours "this device only, when unlocked", but it
+    /// needs an app identifier from Apple (Developer ID or the App Store); with Passage's own signature it answers
+    /// errSecMissingEntitlement (checked 8.12.2026). So keys go there when it is available, otherwise to the login
+    /// keychain as before, and a key found in the login keychain moves over once the new place works.
+    private static func query(_ account: String, dataProtection: Bool) -> [String: Any] {
+        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                kSecAttrAccount as String: account]
+        if dataProtection { q[kSecUseDataProtectionKeychain as String] = true }
+        return q
     }
-    static func set(_ account: String, _ value: String?) {
-        let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                   kSecAttrAccount as String: account]
-        SecItemDelete(base as CFDictionary)
-        guard let value, !value.isEmpty else { return }
-        var add = base; add[kSecValueData as String] = Data(value.utf8)
+    private static func read(_ q: [String: Any]) -> (String?, OSStatus) {
+        var q = q; q[kSecReturnData as String] = true
+        var out: AnyObject?
+        let st = SecItemCopyMatching(q as CFDictionary, &out)
+        return ((out as? Data).flatMap { String(data: $0, encoding: .utf8) }, st)
+    }
+    private static func add(_ q: [String: Any], _ value: String) -> OSStatus {
+        var add = q; add[kSecValueData as String] = Data(value.utf8)
         // this device only: a key does not travel in a backup to another device, where it would have to be entered again anyway
         add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
+        return SecItemAdd(add as CFDictionary, nil)
+    }
+
+    static func get(_ account: String) -> String? {
+        let (dp, st) = read(query(account, dataProtection: true))
+        if let dp { return dp }
+        let legacy = read(query(account, dataProtection: false)).0
+        if let legacy, st != errSecMissingEntitlement, add(query(account, dataProtection: true), legacy) == errSecSuccess {
+            SecItemDelete(query(account, dataProtection: false) as CFDictionary)
+        }
+        return legacy
+    }
+
+    static func set(_ account: String, _ value: String?) {
+        SecItemDelete(query(account, dataProtection: true) as CFDictionary)
+        SecItemDelete(query(account, dataProtection: false) as CFDictionary)
+        guard let value, !value.isEmpty else { return }
+        if add(query(account, dataProtection: true), value) != errSecSuccess {
+            _ = add(query(account, dataProtection: false), value)
+        }
     }
 }
 
@@ -375,16 +418,19 @@ struct AIClient {
         r.timeoutInterval = 300
         r.setValue(key, forHTTPHeaderField: "x-api-key")
         r.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-        r.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+        let chosen = model.isEmpty ? AIProvider.anthropic.suggestedModel : model
+        // Haiku has no server-side fallback, so the beta and the field are sent only for the other models (C5)
+        let fallback = !chosen.lowercased().contains("haiku")
+        if fallback { r.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta") }
         r.setValue("application/json", forHTTPHeaderField: "content-type")
-        let body: [String: Any] = [
-            "model": model.isEmpty ? AIProvider.anthropic.suggestedModel : model,
+        var body: [String: Any] = [
+            "model": chosen,
             "max_tokens": 16000,
             "system": system,
             "output_config": ["effort": "medium"],
-            "fallbacks": "default",
             "messages": [["role": "user", "content": prompt]],
         ]
+        if fallback { body["fallbacks"] = "default" }
         r.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, resp): (Data, URLResponse)
         do { (data, resp) = try await URLSession.shared.data(for: r) }
@@ -643,7 +689,13 @@ struct AIClient {
         if !m.isEmpty { args += ["-m", m] }
         // Passages come from PDFs anyone may have written. --ignore-user-config keeps the MCP servers and other
         // tools of the user's own Codex settings out of this run (the sign-in is kept); the sandbox stays read-only.
-        var (code, out, err) = try await Self.run(tool, args + ["--ignore-user-config"], input: system + "\n\n" + prompt, cwd: dir)
+        // Codex is a coding agent. Passage needs only text back, so its tools are turned off as far as the CLI allows
+        // (checked with `codex features list` on codex-cli 0.153): no shell, no browser, no computer use, no apps,
+        // no images, no web search. What is left runs in an empty folder in a read-only sandbox.
+        let quiet = ["--ignore-user-config", "-c", "web_search=\"disabled\""]
+            + ["shell_tool", "apps", "browser_use", "browser_use_external", "computer_use", "in_app_browser", "view_image", "image_generation"]
+                .flatMap { ["--disable", $0] }
+        var (code, out, err) = try await Self.run(tool, args + quiet, input: system + "\n\n" + prompt, cwd: dir)
         if code != 0, Self.unknownOption(out + err) { (code, out, err) = try await Self.run(tool, args, input: system + "\n\n" + prompt, cwd: dir) }
         guard code == 0, let text = try? String(contentsOf: answer, encoding: .utf8) else {
             throw AIError.failed(Self.explainPlan(.codex, out + "\n" + err, model: m))

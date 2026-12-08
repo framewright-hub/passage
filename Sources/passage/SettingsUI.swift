@@ -96,6 +96,7 @@ extension SettingsCategory {
         case .library: return "Zotero, PDFs, notes and the drafts folder."
         case .citations: return "Citation style and what happens after copying."
         case .ai: return "Optional helper on your Mac, your plan or a key."
+        case .privacy: return "What can leave this Mac, and how to stop it."
         case .appearance: return "Style, reading surface, text size."
         case .quickSearch: return "Search over the app you are writing in."
         case .index: return "What Passage has read, and where it keeps it."
@@ -108,6 +109,7 @@ extension SettingsCategory {
         case .library: return .blue
         case .citations: return .orange
         case .ai: return .purple
+        case .privacy: return .blue
         case .appearance: return .indigo
         case .quickSearch: return .gray
         case .index: return .teal
@@ -220,6 +222,9 @@ struct SettingsHome: View {
             if ai.provider == .off { return ("Off", .neutral) }
             let ok = ai.ready[ai.provider]?.ok
             return (ai.provider.label + (ok == true ? ", ready" : ""), ok == false ? .attention : ok == true ? .ok : .neutral)
+        case .privacy:
+            let n = PrivacySettings.active.count
+            return n == 0 ? ("Sends nothing", .ok) : ("\(n) can send data", .neutral)
         case .appearance:
             return ("\(look.palette.name), \(Int(look.textSize)) pt", .neutral)
         case .quickSearch:
@@ -282,6 +287,7 @@ struct SettingsPage: View {
             #if !APPSTORE
             MCPSettingsSection()
             #endif
+        case .privacy: PrivacySettings(lib: lib, model: model)
         case .appearance: AppearanceSettings()
         case .quickSearch: QuickSearchSettings()
         case .index: IndexSettings(lib: lib)
@@ -291,7 +297,7 @@ struct SettingsPage: View {
             #else
             EmptyView()
             #endif
-        case .about: AboutSettings()
+        case .about: AboutSettings(model: model)
         }
     }
 }
@@ -393,9 +399,10 @@ struct LibrarySettings: View {
                     Toggle("Use Reminders", isOn: Binding(get: { sync.remindersOn }, set: { sync.setReminders($0) }))
                     if sync.remindersOn {
                         Picker("List", selection: Binding(get: { sync.listID ?? "" }, set: { sync.listID = $0; sync.sync() })) {
-                            ForEach(sync.lists, id: \.calendarIdentifier) { Text($0.title).tag($0.calendarIdentifier) }
+                            ForEach(sync.lists, id: \.calendarIdentifier) { Text("\($0.title) (\(CalendarSync.account($0).name))").tag($0.calendarIdentifier) }
                         }
                         .controlSize(.small)
+                        Text(sync.account(listID: sync.listID).note).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 OptionCard(icon: "calendar", title: "Calendar",
@@ -404,9 +411,10 @@ struct LibrarySettings: View {
                     Toggle("Use Calendar", isOn: Binding(get: { sync.calendarOn }, set: { sync.setCalendar($0) }))
                     if sync.calendarOn {
                         Picker("Calendar", selection: Binding(get: { sync.calendarID ?? "" }, set: { sync.calendarID = $0; sync.sync() })) {
-                            ForEach(sync.calendars, id: \.calendarIdentifier) { Text($0.title).tag($0.calendarIdentifier) }
+                            ForEach(sync.calendars, id: \.calendarIdentifier) { Text("\($0.title) (\(CalendarSync.account($0).name))").tag($0.calendarIdentifier) }
                         }
                         .controlSize(.small)
+                        Text(sync.account(calendarID: sync.calendarID).note).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -664,6 +672,7 @@ struct UpdatesPane: View {
 // MARK: - About
 
 struct AboutSettings: View {
+    @ObservedObject var model: MainModel
     var body: some View {
         SwiftUI.Section {
             HStack(spacing: 16) {
@@ -688,9 +697,10 @@ struct AboutSettings: View {
                            subtitle: "Then only your question and the passages found for it are sent.", minHeight: 104)
                 #if !APPSTORE
                 OptionCard(icon: "arrow.down.circle", title: "Update checks",
-                           subtitle: "Only read the list of Passage releases on GitHub, once a day or when you ask.", minHeight: 104)
+                           subtitle: "Only read the list of Passage releases on GitHub, when you allow it or ask.", minHeight: 104)
                 #endif
             }
+            Button("Open Privacy Settings…") { model.settingsCategory = .privacy }
         }
     }
 }

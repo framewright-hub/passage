@@ -18,6 +18,70 @@ enum Extract {
     /// Lines that start the reference list; text after them is not indexed.
     static let referenceHeadings: Set<String> = ["references", "bibliography", "works cited", "literature cited", "reference list"]
 
+    /// Raised when the way text is read from PDFs changes; an index made by an older way is read again.
+    static let version = "2"
+
+    /// Lines with letters only, digits and spacing removed: the same running head on page 3 and page 4 compares equal.
+    static func lineKey(_ line: String) -> String {
+        line.lowercased().filter { $0.isLetter || $0 == " " }
+            .split(separator: " ").joined(separator: " ")
+    }
+
+    /// Running heads and footers: lines among the first or last three of a page that recur on at least three pages
+    /// and on at least a third of them (journal name, short title, "Downloaded from...").
+    static func repeatedLines(_ pages: [[String]]) -> Set<String> {
+        guard pages.count >= 3 else { return [] }
+        var seen: [String: Int] = [:]
+        for lines in pages {
+            let t = lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            let edge = Set((t.prefix(3) + t.suffix(3)).map(lineKey).filter { $0.count >= 4 })
+            for k in edge { seen[k, default: 0] += 1 }
+        }
+        return Set(seen.filter { $0.value >= 3 && $0.value * 3 >= pages.count }.keys)
+    }
+
+    /// The running text of a page, without the lines that are not part of it: page numbers, running heads,
+    /// headings ("Abstract", "1. Introduction"), and on the first page the title and author lines above the abstract.
+    /// Sentences are found after the lines are joined, so a heading left in would be glued to the next sentence
+    /// and end up in a copied quote.
+    ///
+    /// A line counts as a heading when it is short (8 words or fewer), starts with a capital or a number, does not end
+    /// like a sentence or on a word like "by" or "the", is clearly shorter than the text after it, and stands between
+    /// paragraphs: the line before it ended a sentence (or there is none) and the line after starts with a capital.
+    /// A short line in the middle of a paragraph, or the first line of a narrow column, is kept.
+    static func bodyLines(_ raw: [String], firstPage: Bool, repeated: Set<String> = []) -> [String] {
+        var lines = raw.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if firstPage, let a = lines.prefix(40).firstIndex(where: { lineKey($0) == "abstract" || $0.lowercased().hasPrefix("abstract ")
+                                                                    || $0.lowercased().hasPrefix("abstract:") || $0.lowercased().hasPrefix("abstract.") }) {
+            let rest = lines[a].dropFirst("abstract".count).drop { $0 == ":" || $0 == "." || $0 == " " || $0 == "\u{2014}" }
+            lines = (rest.isEmpty ? [] : [String(rest)]) + Array(lines[(a + 1)...])
+        }
+        func endsSentence(_ s: String) -> Bool {
+            guard let c = s.last else { return true }
+            return ".?!:;\u{201D}\")]".contains(c)
+        }
+        func startsUpper(_ s: String) -> Bool { s.first.map { $0.isUppercase || $0.isNumber } ?? false }
+        let joining: Set<String> = ["a", "an", "the", "and", "or", "but", "of", "to", "in", "on", "at", "by", "for", "with",
+                                    "from", "as", "that", "which", "who", "is", "are", "was", "were", "be", "than", "their", "its"]
+        func endsOnJoiningWord(_ s: String) -> Bool { s.split(separator: " ").last.map { joining.contains($0.lowercased()) } ?? false }
+        var out: [String] = []
+        var prevEnded = true   // the line before ended a sentence, or was left out itself
+        for (i, line) in lines.enumerated() {
+            let words = wordCount(line)
+            let next = i + 1 < lines.count ? lines[i + 1] : nil
+            let pageNumber = line.range(of: #"^(page\s+)?[0-9ivxlc]{1,5}$"#, options: [.regularExpression, .caseInsensitive]) != nil
+            let running = repeated.contains(lineKey(line))
+            let after = lines[min(i + 1, lines.count)..<min(i + 3, lines.count)].map(\.count).max() ?? 0
+            let shorter = next == nil || Double(line.count) < Double(after) * 0.75
+            let heading = words <= 8 && startsUpper(line) && !endsSentence(line) && !endsOnJoiningWord(line)
+                && shorter && prevEnded && (next.map(startsUpper) ?? true)
+            if pageNumber || running || heading { prevEnded = true; continue }
+            out.append(line)
+            prevEnded = endsSentence(line)
+        }
+        return out
+    }
+
     static func clean(_ s: String) -> String {
         var t = s.replacingOccurrences(of: "\u{00AD}", with: "")
         // join words hyphenated across lines: "retrie-\nval" -> "retrieval"
@@ -115,18 +179,22 @@ enum Extract {
             }
         }
 
+        let pageLines: [[String]] = (0..<doc.pageCount).map { pi in
+            (ocrText[pi] ?? doc.page(at: pi)?.string ?? "").components(separatedBy: .newlines)
+        }
+        let repeated = repeatedLines(pageLines)
         for pi in 0..<doc.pageCount {
             guard let page = doc.page(at: pi) else { continue }
             let label = page.label ?? String(pi + 1)
-            if !inReferences, let raw = ocrText[pi] ?? page.string {
-                var bodyLines: [String] = []
-                for line in raw.components(separatedBy: .newlines) {
+            if !inReferences, ocrText[pi] != nil || page.string != nil {
+                var lines: [String] = []
+                for line in pageLines[pi] {
                     let norm = line.trimmingCharacters(in: .whitespaces).lowercased()
                         .replacingOccurrences(of: #"^[0-9ivx]+\.?\s+"#, with: "", options: .regularExpression)
                     if referenceHeadings.contains(norm) && pi > 0 { inReferences = true; break }
-                    bodyLines.append(line)
+                    lines.append(line)
                 }
-                let text = clean(bodyLines.joined(separator: "\n"))
+                let text = clean(bodyLines(lines, firstPage: pi == 0, repeated: repeated).joined(separator: "\n"))
                 for group in passages(from: sentences(text)) {
                     chunks.append(Chunk(kind: "text", pageLabel: label, pageIndex: pi,
                                         text: group.joined(separator: " "), comment: nil, sentences: group))

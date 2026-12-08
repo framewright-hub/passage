@@ -701,22 +701,29 @@ struct PassageDetail: View {
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large).fixedSize()
                 .keyboardShortcut("c", modifiers: [.command, .shift])
+                // the two common moves stay visible; the other copies go in one menu so the row fits the default window
                 if !lib.isNote(hit) {
-                    Button { model.show(flash: lib.copy(hit, mode: 1)) } label: {
-                        HStack(spacing: 6) { Text("Citation").font(look.ui(12.5)); Text("\u{2325}\u{2318}C").font(look.ui(11)).opacity(0.6) }
-                    }
-                    .controlSize(.large).fixedSize().keyboardShortcut("c", modifiers: [.command, .option])
-                    if lib.format == "apa" {
-                        Button { model.show(flash: lib.copy(hit, mode: 2)) } label: { Text("Narrative").font(look.ui(12.5)) }
-                            .controlSize(.large).fixedSize().help("Smith and Lee (2021, p. 4)")
-                    }
                     AddToDraftButton(drafts: Drafts.shared, hit: hit, model: model).controlSize(.large)
+                    Menu {
+                        Button("Copy Citation Only") { model.show(flash: lib.copy(hit, mode: 1)) }
+                        if lib.format == "apa" {
+                            Button("Copy Narrative Citation, e.g. Smith and Lee (2021, p. 4)") { model.show(flash: lib.copy(hit, mode: 2)) }
+                        }
+                        if !hit.citekey.isEmpty {
+                            Divider()
+                            Button("Copy Link to This Page") {
+                                copyLink(PassageLink.open(key: hit.citekey, page: hit.pageLabel ?? hit.pageIndex.map { String($0 + 1) }))
+                            }
+                        }
+                    } label: { Text("More").font(look.ui(12.5)) }
+                        .menuStyle(.button).controlSize(.large).fixedSize()
+                        .help("Citation only (\u{2325}\u{2318}C), narrative citation, or a passage:// link for Obsidian, Word or Shortcuts")
+                    // keeps Option-Command-C working without a visible button
+                    Button("") { model.show(flash: lib.copy(hit, mode: 1)) }
+                        .keyboardShortcut("c", modifiers: [.command, .option]).frame(width: 0, height: 0).opacity(0)
+                        .accessibilityHidden(true)
                 }
                 Spacer(minLength: 0)
-                if !lib.isNote(hit) && !hit.citekey.isEmpty {
-                    Button { copyLink(PassageLink.open(key: hit.citekey, page: hit.pageLabel ?? hit.pageIndex.map { String($0 + 1) })) } label: { Image(systemName: "link") }
-                        .controlSize(.large).help("Copy a passage:// link to this page, for Obsidian, Word, Calendar or Shortcuts")
-                }
                 Button { NSWorkspace.shared.open(URL(fileURLWithPath: hit.path)) } label: { Image(systemName: "arrow.up.forward.app") }
                     .controlSize(.large).help("Open in the default app")
             }
@@ -918,7 +925,7 @@ struct PDFKitView: NSViewRepresentable {
 // MARK: - Settings
 
 enum SettingsCategory: String, CaseIterable, Identifiable {
-    case library, citations, ai, appearance, quickSearch, index, updates, about
+    case library, citations, ai, privacy, appearance, quickSearch, index, updates, about
     static var shown: [SettingsCategory] {
         #if APPSTORE
         return allCases.filter { $0 != .updates }
@@ -932,6 +939,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .library: return "Library"
         case .citations: return "Citations"
         case .ai: return "AI Helper"
+        case .privacy: return "Privacy"
         case .appearance: return "Appearance"
         case .quickSearch: return "Quick Search"
         case .index: return "Index"
@@ -944,6 +952,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .library: return "books.vertical"
         case .citations: return "quote.bubble"
         case .ai: return "sparkles"
+        case .privacy: return "hand.raised"
         case .appearance: return "circle.lefthalf.filled"
         case .quickSearch: return "command"
         case .index: return "internaldrive"

@@ -10,7 +10,13 @@ final class Assistant: ObservableObject {
     static let shared = Assistant()
     private let defaults = UserDefaults.standard
 
-    @Published var provider: AIProvider { didSet { defaults.set(provider.rawValue, forKey: "ai.provider"); status = ""; refresh() } }
+    @Published var provider: AIProvider {
+        didSet {
+            defaults.set(provider.rawValue, forKey: "ai.provider"); status = ""
+            checkPlan(provider)
+            refresh()
+        }
+    }
     @Published var models: [String: String] { didSet { defaults.set(models, forKey: "ai.models") } }
     @Published var customURL: String { didSet { defaults.set(customURL, forKey: "ai.customURL") } }
     @Published var status = ""
@@ -37,7 +43,12 @@ final class Assistant: ObservableObject {
         provider = p
         models = defaults.dictionary(forKey: "ai.models") as? [String: String] ?? [:]
         customURL = defaults.string(forKey: "ai.customURL") ?? ""
-        if let d = defaults.data(forKey: "ai.history"), let h = try? JSONDecoder().decode([AskRecord].self, from: d) { history = h }
+        // questions and answers live in a file readable by this user only; 0.5 kept them in the preferences
+        if let d = try? Data(contentsOf: Self.historyURL), let h = try? JSONDecoder().decode([AskRecord].self, from: d) { history = h }
+        else if let d = defaults.data(forKey: "ai.history"), let h = try? JSONDecoder().decode([AskRecord].self, from: d) {
+            history = h; save()
+        }
+        defaults.removeObject(forKey: "ai.history")
     }
 
     func hasKey(_ p: AIProvider) -> Bool { Keychain.get(p.rawValue) != nil }
@@ -47,7 +58,9 @@ final class Assistant: ObservableObject {
         loadModels(p)
     }
 
-    /// Checks what is available on this Mac: Apple Intelligence, local servers, signed-in programs, saved keys.
+    /// Checks what is available on this Mac without starting other programs or going online:
+    /// Apple Intelligence, the local Ollama and LM Studio servers, saved keys. Codex and Claude Code are
+    /// checked only when chosen or when the refresh button is pressed (`checkPlan`).
     func detect() {
         ready[.apple] = AIClient.appleStatus()
         for p in [AIProvider.ollama, .lmstudio] {
@@ -61,23 +74,37 @@ final class Assistant: ObservableObject {
                 }
             }
         }
-        #if !APPSTORE
-        for p in [AIProvider.codex, .claudeCode] {
-            Task {
-                let s = await AIClient.planStatus(p)
-                await MainActor.run { self.ready[p] = s; if s.ok && p == .codex { self.loadModels(p) } }
-            }
-        }
-        #endif
         for p in AIProvider.list(.apiKey) where p != .custom {
             ready[p] = hasKey(p) ? (true, "Key saved in Keychain.") : (false, "No key yet.")
         }
     }
 
+    /// Asks the Codex or Claude Code program whether you are signed in. Runs that program, so only on request.
+    func checkPlan(_ p: AIProvider) {
+        #if !APPSTORE
+        guard p == .codex || p == .claudeCode else { return }
+        Task {
+            let s = await AIClient.planStatus(p)
+            await MainActor.run { self.ready[p] = s; if s.ok && p == .codex { self.loadModels(p) } }
+        }
+        #endif
+    }
+
     func refresh() { if provider != .off { loadModels(provider) } }
 
+    /// Whether Passage may contact the company behind `p` (to list models or answer). Always true on this Mac.
+    func hasConsent(_ p: AIProvider) -> Bool {
+        guard p.company != nil else { return true }
+        return defaults.bool(forKey: p.consentKey("ai.consent", server: customURL))
+    }
+
+    /// Who receives the passages with the chosen provider and model. Nil when nothing leaves the Mac.
+    var recipient: String? { provider.recipient(model: model) }
+
+    /// Model lists of companies come from their servers, so they are read only after permission.
     func loadModels(_ p: AIProvider) {
         guard p != .off, p != .apple else { return }
+        guard hasConsent(p) else { available[p] = nil; return }
         loadingModels = true
         Task {
             let list = await AIClient.models(for: p, baseURL: customURL)
@@ -96,25 +123,35 @@ final class Assistant: ObservableObject {
         if p == .claudeCode { return }   // empty means the program's own default, which is fine there
         let current = models[p.rawValue] ?? ""
         if current.isEmpty || !list.contains(current) {
-            models[p.rawValue] = list.contains(p.suggestedModel) ? p.suggestedModel : list[0]
+            // a model Passage picks by itself never runs on ollama.com: that is chosen by hand, with its own permission
+            let onMac = p == .ollama ? list.filter { !AIProvider.isOllamaCloud($0) } : list
+            guard let first = onMac.first else { return }
+            models[p.rawValue] = onMac.contains(p.suggestedModel) ? p.suggestedModel : first
         }
     }
 
     /// App Store guideline 5.1.2(i): say what goes to which company and get explicit permission first.
     /// Asked once per provider; nothing is asked when the model runs on this Mac.
-    func ensureConsent() -> Bool {
-        guard provider != .off else { return false }
-        guard provider.company != nil else { return true }
-        let key = provider.consentKey("ai.consent", server: customURL)
+    func ensureConsent(for chosen: AIProvider? = nil) -> Bool {
+        let p = chosen ?? provider
+        guard p != .off else { return false }
+        let m = chosen == nil ? model : (models[p.rawValue] ?? p.suggestedModel)
+        guard p.recipient(model: m) != nil else { return true }
+        let key = p.consentKey("ai.consent", server: customURL, model: m)
         if UserDefaults.standard.bool(forKey: key) { return true }
         let a = NSAlert()
-        a.messageText = provider.consentTitle
-        a.informativeText = provider.consentText(local: "an AI on this Mac")
+        if p == .ollama {
+            a.messageText = "Send passages to Ollama's servers?"
+            a.informativeText = "\(m) is an Ollama cloud model: it runs on ollama.com, not on this Mac. When you ask a question or fill the literature matrix, Passage sends your question and the matching passages (up to about 14 short excerpts) to Ollama. Ollama's own terms and privacy policy apply. Models without \u{201C}cloud\u{201D} in the name stay on this Mac. You can stop this at any time in Settings > Privacy."
+        } else {
+            a.messageText = p.consentTitle
+            a.informativeText = p.consentText(local: "an AI on this Mac") + " Settings > Privacy shows what you allowed and stops it."
+        }
         a.addButton(withTitle: "Allow")
         a.addButton(withTitle: "Don't Allow")
         NSApp.activate()
         let ok = a.runModal() == .alertFirstButtonReturn
-        if ok { UserDefaults.standard.set(true, forKey: key) }
+        if ok { Consents.record(key) }
         return ok
     }
 
@@ -158,6 +195,10 @@ final class Assistant: ObservableObject {
             let prompt = AIPrompts.askPrompt(question: q, sources: sources)
             self.status = "Asking \(self.provider.label)…"
             let c = self.client
+            if let to = self.recipient {
+                let papers = Set(sources.map(\.title)).count
+                Activity.shared.record(to: to, "question with \(sources.count) passages from \(papers) paper\(papers == 1 ? "" : "s")")
+            }
             let providerName = self.provider.label + (self.model.isEmpty ? "" : " \u{00B7} \(self.model)")
             let more = AskMore(first: sources) { query, limit in
                 let hits = await lib.search(query, limit: limit)
@@ -188,6 +229,12 @@ final class Assistant: ObservableObject {
     }
 
     func delete(_ id: UUID) { history.removeAll { $0.id == id }; save() }
+    func clearHistory() {
+        history = []; selected = nil
+        defaults.removeObject(forKey: "ai.history")
+        try? FileManager.default.removeItem(at: Self.historyURL)
+    }
+    static var historyURL: URL { Library.shared.supportDir.appendingPathComponent("ai-history.json") }
 
     /// Sources of saved answers point at files; follow them when files are moved.
     func relocate(_ map: [String: String]) {
@@ -198,5 +245,5 @@ final class Assistant: ObservableObject {
         }
         save()
     }
-    private func save() { if let d = try? JSONEncoder().encode(history) { defaults.set(d, forKey: "ai.history") } }
+    private func save() { if let d = try? JSONEncoder().encode(history) { PrivateFile.write(d, to: Self.historyURL) } }
 }

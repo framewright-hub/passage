@@ -92,6 +92,27 @@ final class CalendarSync: ObservableObject {
         }
     }
 
+    /// Where titles in this list or calendar end up: the account behind it (A7). EventKit tells local, Exchange
+    /// and CalDAV apart; iCloud and Google both use CalDAV, so the account's own name tells which.
+    static func account(_ cal: EKCalendar?) -> (name: String, note: String) {
+        guard let src = cal?.source else { return ("", "") }
+        switch src.sourceType {
+        case .local:
+            return ("On My Mac", "Stays on this Mac.")
+        case .exchange:
+            return (src.title, "Syncs through Exchange, so the titles of papers and drafts are stored on that server.")
+        case .calDAV, .mobileMe:
+            let t = src.title.lowercased()
+            if t.contains("icloud") { return ("iCloud", "Syncs through iCloud to your Apple devices, so the titles are stored by Apple.") }
+            if t.contains("google") || t.contains("gmail") { return (src.title, "Syncs through Google, so the titles are stored on Google's servers.") }
+            return (src.title, "Syncs through \(src.title), so the titles are stored on that server.")
+        default:
+            return (src.title, "Syncs through \(src.title).")
+        }
+    }
+    func account(listID id: String?) -> (name: String, note: String) { Self.account(lists.first { $0.calendarIdentifier == id }) }
+    func account(calendarID id: String?) -> (name: String, note: String) { Self.account(calendars.first { $0.calendarIdentifier == id }) }
+
     func refreshCalendars() {
         if Self.remindersGranted { lists = tasks.lists() }
         if Self.eventsGranted { calendars = tasks.calendars() }
