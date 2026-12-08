@@ -272,7 +272,7 @@ struct ContentColumn: View {
             case .reading: ReadingList(study: Study.shared, lib: lib)
             case .matrix: MatrixSidebar(study: Study.shared, lib: lib)
             case .map: MapSidebar(lib: lib, model: model)
-            case .synthesis: ContentUnavailableView("Synthesis", systemImage: "square.grid.3x3.topleft.filled", description: Text("Works against themes: your topic tags and thesis chapters."))
+            case .synthesis: SynthesisSidebar(lib: lib)
             case .settings, .dashboard: EmptyView()
             }
         }
@@ -644,7 +644,7 @@ struct DetailColumn: View {
             case .matrix:
                 MatrixTable(study: Study.shared, lib: lib)
             case .map: MapCanvas(lib: lib, model: model)
-            case .synthesis: SynthesisView(lib: lib)
+            case .synthesis: SynthesisView(lib: lib, model: model)
             case .dashboard: DashboardView(lib: lib, model: model)
             case .settings:
                 SettingsRoot(lib: lib, model: model)

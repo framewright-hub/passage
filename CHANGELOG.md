@@ -6,6 +6,7 @@ A deeper sample library, and Reset Data.
 
 - The sample is now a made-up doctoral project in forensic psychology (Mara Kessler at Northfield University, both fictional): 26 papers with 68 highlights and comments, seminar, supervision, methods, conference and committee notes, three thesis drafts (eyewitness identification, interrogation and confessions, a method section), a reading plan and a synthesis table. Every page and note says it is fictional demo data.
 - The highlights are filed under five thesis chapters and carry summaries and topic tags, so Synthesis and the Map of Works have something to show from the first minute. Removing the sample removes all of it.
+- Synthesis now opens: click a number to see the highlights counted in it, a work name for everything from that work, a theme heading (or a theme in the new left list) for that theme across all works. Each highlight shows its comment, summary and tags, with Open highlight and Open PDF. Chapters come first, then tags; filter, sort, totals, and export to CSV or Markdown with the quotes.
 - Settings > Sources: Reset Data. It disconnects your PDF, Zotero, notes and bibliography sources, moves your drafts to the Trash, and clears the index, Study entries, chapters, summaries, assistant history and the sample, so you start from zero. Your own files are not deleted. Your settings stay. Two confirmations are needed, and the second one defaults to Keep My Data.
 
 ## 0.10.0

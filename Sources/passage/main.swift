@@ -410,6 +410,9 @@ do {
         check("synthesis: untagged highlights add no row", syn.rows.map { $0.citekey } == ["a", "b"])
         check("synthesis: counts per theme", syn.columns.contains("#memory") && syn.rows[0].cells[syn.columns.firstIndex(of: "#memory")!] == 2 && syn.rows[1].cells[syn.columns.firstIndex(of: "#memory")!] == 0)
         check("synthesis: chapters are columns too", syn.columns.contains("Chapter 2"))
+        check("synthesis: cells keep the highlights behind them", syn.rows[0].hits[syn.columns.firstIndex(of: "#memory")!].count == 2 && syn.hits(inColumn: syn.columns.firstIndex(of: "#method")!).count == 2)
+        check("synthesis: chapters come before tags", syn.columns.first == "Chapter 2")
+        check("synthesis: tags-only mode drops chapters", !Synthesis.build(hits: hs, tags: { tagsOf[$0.text] ?? [] }, chapterOf: { _ in "Chapter 2" }, mode: .tags).columns.contains("Chapter 2"))
         let csv = syn.csv { "=" + $0 }
         check("csv: header, rows and totals", csv.split(separator: "\n").count == 4 && csv.hasPrefix("\"Work\"") && csv.contains("\"Total\""))
         check("csv: formula cells are neutralised", csv.contains("\"'=a\"") && !csv.contains("\"=a\""))
