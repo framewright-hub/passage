@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0
+
+Reading across your library: summaries on this Mac, a map of your papers, a synthesis table.
+
+- Summarize and tag on this Mac (Highlights, right-click): Apple Intelligence reads one highlight and writes a one-sentence summary, the claim, the method and the results when the passage states them, and a few topic tags. It runs only on the device model, whichever AI provider you chose for questions, so nothing is sent anywhere. It needs a Mac with Apple Intelligence turned on; otherwise the item stays grey and says why. Readings are kept in digests.json next to the index. A reading is a summary of the passage, not of the paper: check it against the text.
+- Map of Works (Plan): each work is a point placed by what it is about, computed from the meaning vectors Passage already has. Works that are about the same things are linked. Click one to see its neighbours, double-click to open it.
+- Compare side by side (Map of Works): for a work and one of its neighbours, the passages that say nearly the same, set next to each other with their citations.
+- Synthesis (Plan): works against themes. Themes are your thesis chapters and the topic tags from the on-device reading; a cell counts the highlights of that work on that theme. Export CSV opens in Numbers or Excel.
+- Translate on this Mac (Highlights, right-click): the system translation, with the language downloaded once and the text kept on the device (macOS 14.4 and later).
+- New checks: `passage insight-selftest` (17 checks) and `passage map --db index.sqlite` to see the groups in a terminal.
+- Not in this version: highlight colours as a synthesis column (colours are not stored in the index yet), reading tables and charts with Vision, voice search (it would need microphone and speech permissions, which Passage does not ask for today), and "smart citations" (whether later papers support or contradict a work, which needs a paid service such as Scite).
+
 ## 0.8.0
 
 Writing without losing the source: Passage reads your draft against your library.

@@ -227,6 +227,31 @@ extension Store {
         while s.step() { out.append(Store.hit(from: s)) }
         return out
     }
+
+    /// One normalised vector per work (the mean of its sentence vectors), for the map of the library (0.9.0).
+    /// Notes are left out; works with fewer than `minVectors` sentences are too thin to place.
+    func centroids(dim: Int, minVectors: Int = 5) throws -> [(id: Int64, vec: [Float])] {
+        let s = try db.prepare("SELECT c.doc_id, v.vec FROM vecs v JOIN chunks c ON c.id = v.chunk_id JOIN docs d ON d.id = c.doc_id WHERE d.source != 'notes' ORDER BY c.doc_id")
+        var out: [(id: Int64, vec: [Float])] = []
+        var current: Int64 = -1, sum = [Float](repeating: 0, count: dim), count = 0
+        func flush() {
+            guard current >= 0, count >= minVectors, let c = PaperMap.centroid([sum]) else { return }
+            out.append((current, c))
+        }
+        while s.step() {
+            let doc = s.int(0)
+            if doc != current { flush(); current = doc; sum = [Float](repeating: 0, count: dim); count = 0 }
+            let d = s.data(1)
+            guard d.count == dim * 4 else { continue }
+            d.withUnsafeBytes { raw in
+                let f = raw.bindMemory(to: Float.self)
+                for i in 0..<dim { sum[i] += f[i] }
+            }
+            count += 1
+        }
+        flush()
+        return out
+    }
 }
 
 /// What surrounds a passage in its paper (0.7.0): the passage before and after, and the highlights on the same page.

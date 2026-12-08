@@ -1,8 +1,9 @@
 import SwiftUI
+import Translation
 import PDFKit
 import Combine
 
-enum SidebarSection: Hashable { case dashboard, search, all, papers, notes, highlights, copied, drafts, ask, reading, matrix, settings }
+enum SidebarSection: Hashable { case dashboard, search, all, papers, notes, highlights, copied, drafts, ask, reading, matrix, map, synthesis, settings }
 
 /// State of the main window that is not shared with the quick panel.
 final class MainModel: ObservableObject {
@@ -180,6 +181,8 @@ struct Sidebar: View {
             SwiftUI.Section("Plan") {
                 Label("Reading List", systemImage: "calendar.badge.clock").badge(Study.shared.overdueCount).tag(SidebarSection.reading)
                 Label("Literature Matrix", systemImage: "tablecells").tag(SidebarSection.matrix)
+                Label("Map of Works", systemImage: "point.3.connected.trianglepath.dotted").tag(SidebarSection.map)
+                Label("Synthesis", systemImage: "square.grid.3x3.topleft.filled").tag(SidebarSection.synthesis)
             }
             SwiftUI.Section("Write") {
                 row("Drafts", "square.and.pencil", Drafts.shared.items.count, .drafts)
@@ -268,6 +271,8 @@ struct ContentColumn: View {
             case .ask: AskList(ai: Assistant.shared, lib: lib)
             case .reading: ReadingList(study: Study.shared, lib: lib)
             case .matrix: MatrixSidebar(study: Study.shared, lib: lib)
+            case .map: MapSidebar(lib: lib, model: model)
+            case .synthesis: ContentUnavailableView("Synthesis", systemImage: "square.grid.3x3.topleft.filled", description: Text("Works against themes: your topic tags and thesis chapters."))
             case .settings, .dashboard: EmptyView()
             }
         }
@@ -493,6 +498,8 @@ struct HighlightList: View {
     @ObservedObject var lib: Library
     @ObservedObject var model: MainModel
     @ObservedObject var chapters = Chapters.shared
+    @State private var translateText = ""
+    @State private var translating = false
 
     var body: some View {
         Group {
@@ -511,13 +518,18 @@ struct HighlightList: View {
                                         RoundedRectangle(cornerRadius: 2).fill(Appearance.shared.highlight.opacity(0.8)).frame(width: 4)
                                         VStack(alignment: .leading, spacing: 3) {
                                             PassageRow(lib: lib, hit: h, showTitle: false)
+                                            DigestBlock(hit: h, lib: lib)
                                             if let c = chapters.book.chapter(of: h) {
                                                 Label(c.name, systemImage: "bookmark.fill").font(.caption).foregroundStyle(Appearance.shared.accent)
                                             }
                                         }
                                     }
                                     .tag(h.id)
-                                    .contextMenu { FileUnderMenu(hit: h) }
+                                    .contextMenu {
+                                        ReadOnDeviceMenu(hit: h, lib: lib)
+                                        Button { translateText = h.text; translating = true } label: { Label("Translate on this Mac", systemImage: "translate") }
+                                        Divider(); FileUnderMenu(hit: h)
+                                    }
                                 }
                             }
                         }
@@ -526,6 +538,7 @@ struct HighlightList: View {
                 }
             }
         }
+        .modifier(TranslateSheet(isPresented: $translating, text: translateText))
         .navigationTitle("Highlights")
         .navigationSubtitle("\(lib.annotations.count) highlights and comments")
     }
@@ -615,6 +628,8 @@ struct DetailColumn: View {
                 ReadingDetail(study: Study.shared, lib: lib)
             case .matrix:
                 MatrixTable(study: Study.shared, lib: lib)
+            case .map: MapCanvas(lib: lib, model: model)
+            case .synthesis: SynthesisView(lib: lib)
             case .dashboard: DashboardView(lib: lib, model: model)
             case .settings:
                 SettingsRoot(lib: lib, model: model)
@@ -1059,5 +1074,15 @@ struct ContextBlock: View {
             Text(text).font(look.reading(14)).lineSpacing(look.leading).textSelection(.enabled)
                 .frame(maxWidth: 680, alignment: .leading)
         }
+    }
+}
+
+
+/// System translation popover (macOS 14.4 and later). Runs on this Mac once the language is downloaded.
+struct TranslateSheet: ViewModifier {
+    @Binding var isPresented: Bool
+    let text: String
+    func body(content: Content) -> some View {
+        if #available(macOS 14.4, *) { content.translationPresentation(isPresented: $isPresented, text: text) } else { content }
     }
 }

@@ -268,6 +268,41 @@ final class Library: ObservableObject {
         }
     }
 
+    /// Map of the library (0.9.0): works placed by what they are about, linked to their nearest neighbours.
+    func paperMap(completion: @escaping (PaperMap.Layout) -> Void) {
+        searchQueue.async {
+            guard let s = self.searcher, let cents = try? s.store.centroids(dim: s.embedder.dim) else {
+                DispatchQueue.main.async { completion(PaperMap.Layout(nodes: [], edges: [])) }; return
+            }
+            let edges = PaperMap.edges(centroids: cents)
+            let layout = PaperMap.layout(ids: cents.map { $0.id }, edges: edges)
+            DispatchQueue.main.async { completion(layout) }
+        }
+    }
+
+    /// Two works side by side (0.9.0): the passages of one that say nearly the same as passages of the other.
+    func relatedPassages(_ a: Int64, _ b: Int64, completion: @escaping ([(Hit, Hit, Double)]) -> Void) {
+        searchQueue.async {
+            guard let s = self.searcher else { DispatchQueue.main.async { completion([]) }; return }
+            let pa = Array(((try? s.store.passages(docID: a)) ?? []).filter { $0.kind == "text" || $0.kind == "md" }.prefix(80))
+            let pb = Array(((try? s.store.passages(docID: b)) ?? []).filter { $0.kind == "text" || $0.kind == "md" }.prefix(80))
+            let va = pa.map { s.vector(of: $0.text) }, vb = pb.map { s.vector(of: $0.text) }
+            var pairs: [(Hit, Hit, Double)] = []
+            for (i, x) in va.enumerated() {
+                guard let x else { continue }
+                var best = -1.0, bj = -1
+                for (j, y) in vb.enumerated() { if let y { let c = PaperMap.cosine(x, y); if c > best { best = c; bj = j } } }
+                if bj >= 0 { pairs.append((pa[i], pb[bj], best)) }
+            }
+            var usedB = Set<Int64>(), out: [(Hit, Hit, Double)] = []
+            for p in pairs.sorted(by: { $0.2 > $1.2 }) where !usedB.contains(p.1.chunkID) {
+                usedB.insert(p.1.chunkID); out.append(p)
+                if out.count == 5 { break }
+            }
+            DispatchQueue.main.async { completion(out) }
+        }
+    }
+
     func context(of hit: Hit, completion: @escaping (PassageContext) -> Void) {
         searchQueue.async {
             let c = (try? Store(path: self.indexPath))?.context(of: hit.chunkID) ?? PassageContext(before: nil, after: nil, marks: [])

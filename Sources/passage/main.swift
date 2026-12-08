@@ -88,6 +88,18 @@ do {
         }
         print("\(found.count) findings in \(Claims.sentences(in: draft).count) sentences")
 
+    case "map":   // passage map --db index.sqlite: groups of works that are about the same things
+        let store = try Store(path: dbPath)
+        let e = try embedder(for: store, indexing: false)
+        let cents = try store.centroids(dim: e.dim)
+        let edges = PaperMap.edges(centroids: cents)
+        let docs = (try? store.listDocs()) ?? []
+        for (i, g) in PaperMap.groups(ids: cents.map { $0.id }, edges: edges).enumerated() {
+            print("group \(i + 1) (\(g.count))")
+            for id in g { print("   \(docs.first { $0.id == id }?.title.prefix(90) ?? "?")") }
+        }
+        print("\(cents.count) works placed, \(edges.count) links")
+
     case "search":
         let mode = option("--mode") ?? "hybrid"
         let k = Int(option("-k") ?? "5") ?? 5
@@ -347,6 +359,46 @@ do {
         check("legal: first passage is on the first page", pages[1] == "579")
         check("legal: marker inside a passage applies from the next one", pages[2] == "579" && pages[4] == "586")
         check("legal: marker at the start applies to that passage", pages[3] == "586")
+        print("\(passed)/\(passed + failed) passed")
+        if failed > 0 { exit(1) }
+
+    case "insight-selftest":   // checks the 0.9 features that need no window or model: digest, map, synthesis
+        var passed = 0, failed = 0
+        func check(_ name: String, _ ok: Bool) { print(ok ? "ok   " : "FAIL ", name); if ok { passed += 1 } else { failed += 1 } }
+        check("tags: lowercase, no hash, no duplicates, at most five", PassageDigest.cleanTags(["#Memory", "memory.", " Eyewitness ", "", "a", "b", "c", "d"]) == ["memory", "eyewitness", "a", "b", "c"])
+        check("digest: placeholder is not stated", !PassageDigest.isStated(PassageDigest.notStated) && !PassageDigest.isStated("Not reported in the text") && PassageDigest.isStated("Randomised trial"))
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("digests-\(UUID().uuidString).json")
+        let book = DigestBook(url: tmp)
+        book.set(PassageDigest(summary: "S", thesis: "T", method: "M", results: "R", tags: ["x"]), for: "k")
+        check("digest book: survives reopening", DigestBook(url: tmp).digest(for: "k")?.summary == "S")
+        let perm = ((try? FileManager.default.attributesOfItem(atPath: tmp.path))?[.posixPermissions] as? Int) ?? 0
+        check("digest book: file readable only by the user", perm == 0o600)
+        try? FileManager.default.removeItem(at: tmp)
+        // map
+        func unit(_ v: [Float]) -> [Float] { let n = sqrt(v.reduce(0) { $0 + $1 * $1 }); return v.map { $0 / n } }
+        let cents: [(id: Int64, vec: [Float])] = [(1, unit([1, 0.1, 0])), (2, unit([1, 0.2, 0])), (3, unit([0, 1, 0.1])), (4, unit([0, 1, 0.2])), (5, unit([0, 0, 1]))]
+        let edges = PaperMap.edges(centroids: cents, k: 2, minSimilarity: 0.8)
+        check("map: similar works are linked, once", edges.contains { $0.a == 1 && $0.b == 2 } && edges.contains { $0.a == 3 && $0.b == 4 } && Set(edges.map { "\($0.a)-\($0.b)" }).count == edges.count)
+        check("map: unrelated work has no edge", !edges.contains { $0.a == 5 || $0.b == 5 })
+        let lay = PaperMap.layout(ids: [1, 2, 3, 4, 5], edges: edges)
+        check("map: every work placed inside the square", lay.nodes.count == 5 && lay.nodes.allSatisfy { $0.x >= 0 && $0.x <= 1 && $0.y >= 0 && $0.y <= 1 })
+        check("map: same library, same picture", PaperMap.layout(ids: [5, 4, 3, 2, 1], edges: edges) == lay)
+        func dist(_ a: Int64, _ b: Int64) -> Double { let p = lay.nodes.first { $0.id == a }!, q = lay.nodes.first { $0.id == b }!; return hypot(p.x - q.x, p.y - q.y) }
+        check("map: linked works sit closer than unlinked", dist(1, 2) < dist(1, 3) && dist(3, 4) < dist(2, 4))
+        check("map: groups follow the links", PaperMap.groups(ids: [1, 2, 3, 4, 5], edges: edges) == [[1, 2], [3, 4], [5]])
+        check("map: one work and none do not crash", PaperMap.layout(ids: [9], edges: []).nodes.count == 1 && PaperMap.layout(ids: [], edges: []).nodes.isEmpty)
+        check("centroid: normalised, none for empty", PaperMap.centroid([]) == nil && abs(PaperMap.cosine(PaperMap.centroid([[3, 0], [4, 0]])!, [1, 0]) - 1) < 1e-6)
+        // synthesis
+        func hit(_ key: String, _ text: String) -> Hit { Hit(chunkID: Int64(text.count), score: 0, kind: "highlight", text: text, comment: nil, pageLabel: "1", pageIndex: 0, title: key.uppercased(), authors: ["A"], year: "2020", citekey: key, path: "/\(key).pdf") }
+        let hs = [hit("a", "one"), hit("a", "two words"), hit("b", "three words here"), hit("c", "untagged and unfiled")]
+        let tagsOf: [String: [String]] = ["one": ["memory"], "two words": ["memory", "method"], "three words here": ["method"]]
+        let syn = Synthesis.build(hits: hs, tags: { tagsOf[$0.text] ?? [] }, chapterOf: { $0.text == "one" ? "Chapter 2" : nil })
+        check("synthesis: untagged highlights add no row", syn.rows.map { $0.citekey } == ["a", "b"])
+        check("synthesis: counts per theme", syn.columns.contains("#memory") && syn.rows[0].cells[syn.columns.firstIndex(of: "#memory")!] == 2 && syn.rows[1].cells[syn.columns.firstIndex(of: "#memory")!] == 0)
+        check("synthesis: chapters are columns too", syn.columns.contains("Chapter 2"))
+        let csv = syn.csv { "=" + $0 }
+        check("csv: header, rows and totals", csv.split(separator: "\n").count == 4 && csv.hasPrefix("\"Work\"") && csv.contains("\"Total\""))
+        check("csv: formula cells are neutralised", csv.contains("\"'=a\"") && !csv.contains("\"=a\""))
         print("\(passed)/\(passed + failed) passed")
         if failed > 0 { exit(1) }
 
