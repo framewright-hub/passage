@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+Writing without losing the source: Passage reads your draft against your library.
+
+- Sources (Writer toolbar): reads every sentence of a draft and shows which cited works are close to the sentence that cites them, which are loose or far, which sentences have no source but passages in your library on the same subject, and which sound like claims and match nothing. Add Citation puts `[@key, p. 5]` before the full stop. A match means the subject fits, not that the source proves the claim: read the passage first. Matching happens on this Mac.
+- Find Passage in Passage (any app: select a sentence, then the app menu > Services): opens Quick Search with the selected text as the question. If macOS hides it, turn it on in System Settings > Keyboard > Keyboard Shortcuts > Services > Text.
+- Compare Views (search header): among the results for one question, pairs of passages from different works that point in opposite directions (more against less, effect against no effect). It compares wording, not findings, so it is a place to read both sources, never a verdict.
+- Chapters (Highlights): name the chapters of your thesis, file highlights under them (right-click a highlight), filter by chapter, and copy a chapter's highlights as quotations with citations for a draft. Chapters are kept in chapters.json next to the index.
+- Worth another look (Dashboard): three highlights you have not seen for a while, the same all day and different tomorrow.
+- Court opinions: a paper whose title is a case (for example Daubert v. Merrell Dow Pharmaceuticals, Inc., 509 U.S. 579 (1993)) is cited as a case: (Name, 1993, p. 590) or Name (1993). The page is the reporter page, taken from star pages (*590) in the text when the PDF has them. Check legal citations against your style guide; reference list entries for cases are not made yet.
+- New checks: `passage sources-selftest` (36 checks) and `passage claims draft.md` to see the findings in a terminal.
+
 ## 0.7.0
 
 Comfort for daily writing: a shortcut you choose, Passage in Spotlight, narrower searches, folders left out, context.

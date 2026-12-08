@@ -323,6 +323,7 @@ struct SearchHeader: View {
     @ObservedObject var model: MainModel
     @ObservedObject var look = Appearance.shared
     @FocusState private var focused: Bool
+    @State private var showCompare = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -352,6 +353,12 @@ struct SearchHeader: View {
                     .buttonStyle(.plain)
                 }
                 YearFilterMenu(model: model)
+                if model.searched && model.shownResults.count >= 2 {
+                    Button { showCompare = true } label: { Label("Compare Views", systemImage: "arrow.left.arrow.right").font(look.ui(12.5, .medium)) }
+                        .buttonStyle(.borderless).foregroundStyle(.secondary)
+                        .help("Find results that point in opposite directions")
+                        .popover(isPresented: $showCompare, arrowEdge: .bottom) { DisagreementPanel(lib: Library.shared, hits: model.shownResults) }
+                }
                 Spacer()
                 if model.searched { Text("\(model.shownResults.count) results").font(look.ui(12)).foregroundStyle(.secondary) }
             }
@@ -485,6 +492,7 @@ struct DocList: View {
 struct HighlightList: View {
     @ObservedObject var lib: Library
     @ObservedObject var model: MainModel
+    @ObservedObject var chapters = Chapters.shared
 
     var body: some View {
         Group {
@@ -492,20 +500,30 @@ struct HighlightList: View {
                 ContentUnavailableView("No highlights yet", systemImage: "highlighter",
                                        description: Text("Highlights and comments you make in Zotero or in your PDFs appear here, ready to cite."))
             } else {
-                List(selection: $model.selectedHit) {
-                    ForEach(groups, id: \.0) { title, hits in
-                        SwiftUI.Section(title) {
-                            ForEach(hits) { h in
-                                HStack(alignment: .top, spacing: 8) {
-                                    RoundedRectangle(cornerRadius: 2).fill(Appearance.shared.highlight.opacity(0.8)).frame(width: 4)
-                                    PassageRow(lib: lib, hit: h, showTitle: false)
+                VStack(spacing: 0) {
+                    ChapterBar(lib: lib, model: model)
+                    Divider()
+                    List(selection: $model.selectedHit) {
+                        ForEach(groups, id: \.0) { title, hits in
+                            SwiftUI.Section(title) {
+                                ForEach(hits) { h in
+                                    HStack(alignment: .top, spacing: 8) {
+                                        RoundedRectangle(cornerRadius: 2).fill(Appearance.shared.highlight.opacity(0.8)).frame(width: 4)
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            PassageRow(lib: lib, hit: h, showTitle: false)
+                                            if let c = chapters.book.chapter(of: h) {
+                                                Label(c.name, systemImage: "bookmark.fill").font(.caption).foregroundStyle(Appearance.shared.accent)
+                                            }
+                                        }
+                                    }
+                                    .tag(h.id)
+                                    .contextMenu { FileUnderMenu(hit: h) }
                                 }
-                                .tag(h.id)
                             }
                         }
                     }
+                    .listStyle(.inset)
                 }
-                .listStyle(.inset)
             }
         }
         .navigationTitle("Highlights")
@@ -515,7 +533,7 @@ struct HighlightList: View {
     var groups: [(String, [Hit])] {
         var order: [String] = []
         var map: [String: [Hit]] = [:]
-        for h in lib.annotations {
+        for h in chapters.shown(lib.annotations) {
             if map[h.title] == nil { order.append(h.title) }
             map[h.title, default: []].append(h)
         }

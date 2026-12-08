@@ -101,6 +101,7 @@ struct DashboardView: View {
                         sources
                         matrix
                         highlights
+                        RevisitCard(lib: lib, model: model)
                         copied
                     }
                 }

@@ -112,18 +112,39 @@ final class Searcher {
         loaded = true
     }
 
-    /// Meaning search: each passage scores as its best-matching sentence.
-    func vector(_ query: String, limit: Int) throws -> [(Int64, Double)] {
+    /// Cosine score of a text against every passage: a passage scores as its best-matching sentence.
+    func allScores(_ query: String) throws -> [Int64: Float] {
         try load()
-        guard !rowChunk.isEmpty, let q = embedder.vector(query, isQuery: true) else { return [] }
+        guard !rowChunk.isEmpty, let q = embedder.vector(query, isQuery: true) else { return [:] }
         var scores = [Float](repeating: 0, count: rowChunk.count)
         cblas_sgemv(CblasRowMajor, CblasNoTrans, Int32(rowChunk.count), Int32(embedder.dim),
                     1, matrix, Int32(embedder.dim), q, 1, 0, &scores, 1)
         var best: [Int64: Float] = [:]
         for (i, c) in rowChunk.enumerated() where scores[i] > (best[c] ?? -2) { best[c] = scores[i] }
+        return best
+    }
+
+    /// Meaning search: each passage scores as its best-matching sentence.
+    func vector(_ query: String, limit: Int) throws -> [(Int64, Double)] {
+        let best = try allScores(query)
         // equal scores: the passage indexed first comes first, so results do not change between runs
         return best.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(limit).map { ($0.key, Double($0.value)) }
     }
+
+    /// The passages with these ids as hits (in the order given), with their scores.
+    func hits(for ranked: [(Int64, Double)]) throws -> [Hit] {
+        let s = try store.db.prepare("SELECT \(Store.hitColumns) FROM chunks c JOIN docs d ON d.id = c.doc_id WHERE c.id = ?")
+        var hits: [Hit] = []
+        for (id, score) in ranked {
+            s.bind(1, id)
+            if s.step() { var h = Store.hit(from: s); h.score = score; hits.append(h) }
+            s.reset()
+        }
+        return hits
+    }
+
+    /// Vector of any text (not a query), for comparing two passages.
+    func vector(of text: String) -> [Float]? { embedder.vector(text, isQuery: false) }
 
     /// Keyword search with BM25 ranking over stemmed words (any word may match).
     func keyword(_ query: String, limit: Int) throws -> [(Int64, Double)] {

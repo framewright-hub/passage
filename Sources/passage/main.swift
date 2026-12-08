@@ -76,6 +76,18 @@ do {
                                     log: { print($0) })
         print("Done: " + stats.summary)
 
+    case "claims":   // passage claims draft.md --db index.sqlite: which sentences need a source, and what could support them
+        guard let file = args.first, let draft = try? String(contentsOfFile: (file as NSString).expandingTildeInPath, encoding: .utf8) else { fail("claims needs a draft file") }
+        let store = try Store(path: dbPath)
+        let searcher = Searcher(store: store, embedder: try embedder(for: store, indexing: false))
+        let docs = (try? store.listDocs()) ?? []
+        let found = Claims.analyze(text: draft, searcher: searcher, hasPDF: { k in docs.contains { $0.citekey == k && !$0.isNote } })
+        for f in found {
+            print("[\(f.status.rawValue)] \(f.sentence.plain.prefix(110))")
+            for h in f.evidence { print(String(format: "     %.3f  %@, p. %@: %@", h.score, h.citekey, h.pageLabel ?? "?", String(h.text.prefix(90)))) }
+        }
+        print("\(found.count) findings in \(Claims.sentences(in: draft).count) sentences")
+
     case "search":
         let mode = option("--mode") ?? "hybrid"
         let k = Int(option("-k") ?? "5") ?? 5
@@ -261,6 +273,80 @@ do {
             } else { check("context: test index written", false) }
         } else { check("context: test index opened", false) }
         try? FileManager.default.removeItem(at: dir)
+        print("\(passed)/\(passed + failed) passed")
+        if failed > 0 { exit(1) }
+
+    case "sources-selftest":   // checks the 0.8 features that need no window: sentences, claims, disagreement, chapters, revisit, legal
+        var passed = 0, failed = 0
+        func check(_ name: String, _ ok: Bool) { print(ok ? "ok   " : "FAIL ", name); if ok { passed += 1 } else { failed += 1 } }
+        let draft = """
+        ---
+        title: Test
+        ---
+        # Heading
+
+        Jurors weigh confident witnesses heavily [@loftus1996, p. 4]. Smith et al. found that 40% of lineups failed (e.g. in 2019). Is this a question? Yes, and it ends here.
+
+        > A block quote that is not a sentence of the writer. [@a, p. 1]
+
+        - a list item that is skipped
+
+        Final sentence with a decimal 3.5 in it and a citation [@b, p. 2].
+        """
+        let ss = Claims.sentences(in: draft)
+        check("sentences: heading, quote and list are left out", ss.count == 5)
+        check("sentences: citation with p. does not split", ss.first?.text == "Jurors weigh confident witnesses heavily [@loftus1996, p. 4].")
+        check("sentences: keys are read", ss.first?.keys == ["loftus1996"])
+        check("sentences: plain drops the citation", ss.first?.plain == "Jurors weigh confident witnesses heavily .")
+        check("sentences: et al. and e.g. do not split", ss.contains { $0.text.hasPrefix("Smith et al. found") && $0.text.hasSuffix("(e.g. in 2019).") })
+        check("sentences: decimal does not split", ss.last?.text.hasPrefix("Final sentence with a decimal 3.5") == true)
+        check("claim: a percentage is a claim", Claims.looksLikeClaim("Forty percent of the lineups in the sample were unfair to the suspect"))
+        check("claim: a question is not", !Claims.looksLikeClaim("Why did the lineups in the sample fail so often in practice?"))
+        check("claim: a short sentence is not", !Claims.looksLikeClaim("Studies show this."))
+        let sent = ss[0]
+        let text1 = "Intro. Jurors weigh confident witnesses heavily. Next."
+        check("insert: citation goes before the full stop", Claims.inserting(citation: "[@k, p. 3]", into: text1, after: Claims.Sentence(text: "Jurors weigh confident witnesses heavily.", plain: "", keys: [])) == "Intro. Jurors weigh confident witnesses heavily [@k, p. 3]. Next.")
+        check("insert: a sentence not in the draft changes nothing", Claims.inserting(citation: "[@k]", into: text1, after: sent) == nil)
+        check("disagree: more versus less", Disagreement.opposed("Confidence ratings increased after the feedback.", "Confidence ratings decreased after the feedback.") != nil)
+        check("disagree: effect versus no effect", Disagreement.opposed("The training improved accuracy.", "The training did not improve accuracy.") != nil)
+        check("disagree: same direction is not flagged", Disagreement.opposed("Accuracy increased with training.", "Training raised accuracy, which increased.") == nil)
+        check("disagree: two negations cancel", !Disagreement.polarity("It was not unlikely, not impossible").negated)
+        var book = ChapterBook()
+        let c1 = book.add("2. Eyewitness memory")
+        check("chapters: add", c1 != nil && book.chapters.count == 1)
+        check("chapters: same name twice is refused", book.add("2. eyewitness memory") == nil)
+        let h = Hit(chunkID: 5, score: 0, kind: "highlight", text: "Confidence is a weak signal of accuracy.", comment: "use in ch. 2", pageLabel: "4", pageIndex: 3, title: "Wixted", authors: ["Wixted"], year: "2017", citekey: "wixted2017", path: "/w.pdf")
+        book.file(h, under: c1!.id)
+        check("chapters: filed highlight is found again", book.chapter(of: h)?.id == c1!.id)
+        var h2 = h; h2.chunkID = 99   // the same highlight after the library was read again
+        check("chapters: survives a new passage id", book.chapter(of: h2)?.id == c1!.id)
+        let md = book.markdown(chapter: c1!, hits: [h]) { "[@\($0.citekey), p. \($0.pageLabel ?? "")]" }
+        check("chapters: markdown has quote, citation and note", md.contains("> Confidence is a weak signal of accuracy. [@wixted2017, p. 4]") && md.contains("*My note:* use in ch. 2"))
+        book.remove(c1!.id)
+        check("chapters: deleting a chapter unfiles its highlights", book.chapter(of: h) == nil && book.filed.isEmpty)
+        check("chapters: survives saving", (try? JSONDecoder().decode(ChapterBook.self, from: JSONEncoder().encode(book))) == book)
+        let keys = ["a", "b", "c", "d", "e"]
+        let day1 = Resurface.pick(keys: keys, seen: [:], day: "2026-12-08", count: 3)
+        check("revisit: three different picks", Set(day1).count == 3)
+        check("revisit: the same all day", day1 == Resurface.pick(keys: keys, seen: [:], day: "2026-12-08", count: 3))
+        var seen: [String: String] = [:]
+        for k in day1 { seen[k] = "2026-12-08" }
+        let day2 = Resurface.pick(keys: keys, seen: seen, day: "2026-12-09", count: 2)
+        check("revisit: next day brings the ones not shown yet", Set(day2) == Set(keys).subtracting(day1))
+        let law = Legal.detect(title: "Daubert v. Merrell Dow Pharmaceuticals, Inc., 509 U.S. 579 (1993)")
+        check("legal: name", law?.name == "Daubert v. Merrell Dow Pharmaceuticals, Inc.")
+        check("legal: reporter", law?.volume == "509" && law?.reporter == "U.S." && law?.firstPage == "579" && law?.year == "1993")
+        check("legal: parenthetical with pin page", law.map { Legal.citation($0, page: "590", narrative: false) } == "(Daubert v. Merrell Dow Pharmaceuticals, Inc., 1993, p. 590)")
+        check("legal: narrative", law.map { Legal.citation($0, page: nil, narrative: true) } == "Daubert v. Merrell Dow Pharmaceuticals, Inc. (1993)")
+        check("legal: full reference form", law.map { Legal.full($0, page: "590") } == "Daubert v. Merrell Dow Pharmaceuticals, Inc., 509 U.S. 579, 590 (1993)")
+        let lower = Legal.detect(title: "United States v. Smith, 123 F.3d 456 (9th Cir. 1999)")
+        check("legal: lower court is named", lower?.court == "9th Cir." && lower?.year == "1999" && lower?.reporter == "F.3d")
+        check("legal: a journal article is not a case", Legal.detect(title: "Eyewitness identification: a review of the evidence") == nil)
+        check("legal: a title with a stray v is not a case", Legal.detect(title: "Memory v2 model for jurors") == nil)
+        let pages = Legal.reporterPages(passages: [(1, "Opinion begins here."), (2, "text *585 more text"), (3, "[*586] starts a page"), (4, "continues")], firstPage: "579")
+        check("legal: first passage is on the first page", pages[1] == "579")
+        check("legal: marker inside a passage applies from the next one", pages[2] == "579" && pages[4] == "586")
+        check("legal: marker at the start applies to that passage", pages[3] == "586")
         print("\(passed)/\(passed + failed) passed")
         if failed > 0 { exit(1) }
 

@@ -107,6 +107,15 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSRemindersFullAccessUsageDescription</key><string>Passage puts your reading due dates and draft deadlines in a Reminders list, and marks a paper as read when you tick its reminder off. It changes only reminders it made.</string>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Passage puts your draft deadlines in the calendar you choose and keeps them up to date. It changes only events it made.</string>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>Find Passage in Passage</string></dict>
+      <key>NSMessage</key><string>findPassage</string>
+      <key>NSPortName</key><string>Passage</string>
+      <key>NSSendTypes</key><array><string>NSStringPboardType</string></array>
+    </dict>
+  </array>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>

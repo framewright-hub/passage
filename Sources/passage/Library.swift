@@ -43,6 +43,9 @@ final class Library: ObservableObject {
     @Published var passageCount = 0
     @Published var problem: String?
     @Published var history: [CopyRecord] = []
+    /// Court opinions among the papers by path, and the reporter page of each of their passages (see Legal).
+    @Published var legalCases: [String: Legal.Case] = [:]
+    var legalPages: [Int64: String] = [:]
     /// true once the index has been read after launch (or could not be): passage:// links wait for it
     @Published var loaded = false
 
@@ -124,7 +127,15 @@ final class Library: ObservableObject {
         let ann = (try? store.annotations()) ?? []
         let passages = Int((try? store.counts().chunks) ?? 0)
         let refs = Crossref.apply(References.load(zotero: zoteroDir.map { URL(fileURLWithPath: $0) }, bibFiles: bibURLs, docs: docs), supportDir: supportDir)
+        var cases: [String: Legal.Case] = [:], pages: [Int64: String] = [:]
+        for d in docs where !d.isNote {
+            guard let c = Legal.detect(title: d.title) else { continue }
+            cases[d.path] = c
+            let ps = ((try? store.passages(docID: d.id)) ?? []).filter { $0.kind == "text" }
+            pages.merge(Legal.reporterPages(passages: ps.map { ($0.chunkID, $0.text) }, firstPage: c.firstPage)) { a, _ in a }
+        }
         DispatchQueue.main.async {
+            self.legalCases = cases; self.legalPages = pages
             self.docs = docs; self.annotations = ann; self.passageCount = passages; self.refs = refs
             self.loaded = true
             Drafts.shared.renderNow()
@@ -239,6 +250,24 @@ final class Library: ObservableObject {
         }
     }
 
+    /// Find Sources: matches each sentence of a draft against the library (see Claims).
+    func analyzeClaims(_ text: String, completion: @escaping ([Claims.Finding]) -> Void) {
+        let docs = self.docs
+        searchQueue.async {
+            guard let s = self.searcher else { DispatchQueue.main.async { completion([]) }; return }
+            let f = Claims.analyze(text: text, searcher: s, hasPDF: { k in docs.contains { $0.citekey == k && !$0.isNote } })
+            DispatchQueue.main.async { completion(f) }
+        }
+    }
+
+    func compareViews(_ hits: [Hit], completion: @escaping ([Disagreement.Pair]) -> Void) {
+        searchQueue.async {
+            guard let s = self.searcher else { DispatchQueue.main.async { completion([]) }; return }
+            let pairs = Disagreement.find(in: hits, vectorOf: { s.vector(of: $0) })
+            DispatchQueue.main.async { completion(pairs) }
+        }
+    }
+
     func context(of hit: Hit, completion: @escaping (PassageContext) -> Void) {
         searchQueue.async {
             let c = (try? Store(path: self.indexPath))?.context(of: hit.chunkID) ?? PassageContext(before: nil, after: nil, marks: [])
@@ -259,11 +288,16 @@ final class Library: ObservableObject {
 
     func citation(_ h: Hit, format f: String? = nil) -> String {
         if isNote(h) { return "your note" }
+        let fmt = f ?? format
+        if fmt.hasPrefix("apa"), let c = legalCases[h.path] {
+            return Legal.citation(c, page: legalPages[h.chunkID], narrative: fmt == "apa-narrative")
+        }
         return Citation.format(f ?? format, citekey: h.citekey, authors: h.authors, year: h.year, page: h.pageLabel, title: h.title)
     }
 
     func citation(_ d: DocRow) -> String {
         if d.isNote { return "your note" }
+        if format.hasPrefix("apa"), let c = legalCases[d.path] { return Legal.citation(c, page: nil, narrative: false) }
         return Citation.format(format, citekey: d.citekey, authors: d.authors, year: d.year, page: nil, title: d.title)
     }
 

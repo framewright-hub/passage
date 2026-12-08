@@ -313,6 +313,8 @@ struct DraftEditor: View {
     @State var showCite = false
     @State private var showPreview = true
     @State private var showCheck = false
+    @State private var showClaims = false
+    @StateObject private var claims = ClaimsModel()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -387,6 +389,14 @@ struct DraftEditor: View {
                             showCheck = false
                             if let a = item.anchor { drafts.reveal(a) }
                         }
+                    }
+                }
+            Button { claims.ran = false; showClaims = true } label: { Label("Sources", systemImage: "text.magnifyingglass") }
+                .help("Find the sentences without a source and passages in your library that could support them")
+                .popover(isPresented: $showClaims, arrowEdge: .bottom) {
+                    ClaimsPanel(model: claims, drafts: drafts, lib: lib) { f in
+                        showClaims = false
+                        drafts.reveal(String(f.sentence.text.prefix(50)))
                     }
                 }
             Button { drafts.importDocument() } label: { Label("Import", systemImage: "square.and.arrow.down.on.square") }

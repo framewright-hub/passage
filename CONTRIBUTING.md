@@ -43,6 +43,10 @@ build/app.noindex/Passage.app/Contents/MacOS/Passage comfort-selftest
 ```
 
 ```bash
+build/app.noindex/Passage.app/Contents/MacOS/Passage sources-selftest
+```
+
+```bash
 ./scripts/check-core.sh
 ```
 

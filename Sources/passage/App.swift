@@ -182,6 +182,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
 
         buildPanel()
         registerHotKey()
+        NSApp.servicesProvider = self
+        NSUpdateDynamicServices()
 
         panelState.$query
             .debounce(for: .milliseconds(140), scheduler: RunLoop.main)
@@ -333,6 +335,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
 
     private var pendingLinks: [URL] = []
     private var linkWait: AnyCancellable?
+
+    /// Services menu (any app: select a sentence, then the app menu > Services > Find Passage in Passage): opens
+    /// Quick Search with the selected text as the query. The text stays on this Mac.
+    @objc func findPassage(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        guard let raw = pboard.string(forType: .string) else { return }
+        let text = raw.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        DispatchQueue.main.async {
+            self.showPanel()
+            self.panelState.query = String(text.prefix(400))
+        }
+    }
 
     /// A result chosen in macOS Spotlight: its identifier is the passage:// link of the paper and page.
     func application(_ application: NSApplication, continue userActivity: NSUserActivity,
