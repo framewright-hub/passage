@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 (not released yet)
+## 0.6.0
 
 A security and privacy update after a full audit of the Mac app.
 
