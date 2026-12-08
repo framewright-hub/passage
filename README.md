@@ -17,7 +17,12 @@ opens the page and copies the quote with its citation. Everything runs on your M
   · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-<p align="center"><sub>A 90 second tutorial, in English with captions burned in. Press play.</sub></p>
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=8a2Fz6SOOsU"><img src="https://img.youtube.com/vi/8a2Fz6SOOsU/maxresdefault.jpg" width="720" alt="Passage 0.11 for Mac: a tour of every step, on YouTube"></a><br>
+  <sub><b>New:</b> <a href="https://www.youtube.com/watch?v=8a2Fz6SOOsU">Passage 0.11 for Mac: a tour of every step</a> (YouTube)</sub>
+</p>
+
+<p align="center"><sub>The original 90 second tutorial, in English with captions burned in. Press play.</sub></p>
 
 https://github.com/user-attachments/assets/b646c6f3-47f4-4e3e-b840-e30adbd1bdba
 
@@ -28,12 +33,20 @@ https://github.com/user-attachments/assets/b646c6f3-47f4-4e3e-b840-e30adbd1bdba
 | **Search by meaning** | Type what you remember. Search combines exact words with a language model that runs on your Mac, so a paraphrase finds the passage even when none of your words are in it. |
 | **The page, not just the file** | The PDF opens on the right page with the passage marked. Scanned pages are read with the text recognition built into macOS. |
 | **Quote with citation** | One click copies the quote with an APA 7 in-text citation, for example (Smith & Lee, 2021, p. 5). Narrative form, Pandoc and LaTeX keys are there too. Quotes of 40 words or more become block quotes. |
-| **Quick search** | Control + Option + Space (or a shortcut you choose) opens a small search panel on top of Word or any other app. Enter copies the quote. |
+| **Quick search** | Control + Option + Space (or a shortcut you choose) opens a small search panel on top of Word or any other app. Enter copies the quote. Select a sentence in any app and use Services, Find Passage in Passage, to search for it. |
+| **Narrower searches** | Filter by publication year, see the passages before and after a result and your highlights on the same page, and keep folders Passage must not read (interviews, case files, anything under an ethics approval). |
+| **Voice search (optional)** | Say what you remember. Recognition runs on this Mac only; no recording is kept and no audio goes to Apple. |
+| **Tables in your PDFs (optional)** | Tables are read from the page image with Apple Vision and become passages you can search and quote, one sentence per row. |
+| **Spotlight (optional)** | Titles, authors and your highlights in Spotlight; a click opens the paper on its page. |
 | **Your sources** | A Zotero library (read only), a folder of PDFs with an optional BibTeX file, and notes in Word, RTF, OpenDocument, text or Markdown. |
-| **Highlights** | Highlights and comments from your PDFs and from Zotero in one list. |
+| **Highlights and chapters** | Highlights and comments from your PDFs and from Zotero in one list. File them under the chapters of your thesis and copy a chapter's highlights as quotations with citations. "Worth another look" on the Dashboard brings back three you have not seen for a while. |
+| **Summaries on this Mac** | Apple Intelligence on the device summarises a highlight in one sentence (claim, method, results) and suggests topic tags. Nothing is sent anywhere. Translation on the device too. |
+| **Map of Works and Synthesis** | A map of your papers placed by what they are about, with links between related works and passages that say nearly the same set side by side. Synthesis is a table of works against themes (your chapters and tags); click a number to see the highlights behind it, export to CSV or Markdown. |
 | **Drafts** | Write a paper with citations from your library, as plain Markdown with an Insert menu or in a visual editor with blocks you can drag. Export an APA 7 student paper as PDF or Word, with the reference list built for you, including 2020a and 2020b. |
 | **LaTeX and Overleaf** | A draft exports as a zip with main.tex (apa7 class, biblatex-apa) and references.bib with the works it cites; Overleaf's free plan opens it with New Project, Upload Project. Your whole library exports as one .bib file, or as a .bib file kept up to date for LaTeX, Pandoc or Quarto on your Mac. |
-| **Check before handing in** | Finds citations that are not in your library, incomplete references, quotes that differ from the source and wrong page numbers. |
+| **Check before handing in** | Finds citations that are not in your library, incomplete references, quotes that differ from the source and wrong page numbers, including pages the PDF does not have. |
+| **Sources for every sentence** | Reads a draft sentence by sentence and shows which citations fit the sentence, which sentences have no source but passages in your library on the subject, and which sound like claims and match nothing. Add Citation puts it before the full stop. |
+| **Compare Views** | Among the results for one question, pairs of passages from different works that point in opposite directions, as a place to read both sources. |
 | **Find Online (optional)** | For an incomplete reference, looks up the missing initials, journal, volume, issue, pages and DOI at Crossref, shows them, and keeps them only if you agree. Only empty fields are filled; Zotero and your .bib files are never changed. |
 | **Dashboard** | Drafts with progress and deadlines, the reading plan, which papers your drafts rely on and which you have not used yet. |
 | **Reminders and Calendar (optional)** | Reading due dates and draft deadlines in a Reminders list, with a link back to Passage; ticking a reading reminder off marks the paper as read. Draft deadlines can also go into a calendar. Passage changes only what it made. |
@@ -41,7 +54,8 @@ https://github.com/user-attachments/assets/b646c6f3-47f4-4e3e-b840-e30adbd1bdba
 | **AI helper (optional, off by default)** | Answers questions only from your own passages and shows the source of each statement. It can run on your Mac, use a ChatGPT or Claude plan you already have, or an API key. |
 | **Literature notes for Obsidian** | One Markdown note per paper in your vault: the APA reference, links back to the page in Passage and Zotero, reading status, matrix row and every highlight with its page. Notes stay up to date; your own text below the Passage part is never changed. |
 | **Claude and ChatGPT** | A local MCP server lets Claude Desktop, the ChatGPT desktop app and Codex search your library and quote it with page numbers. |
-| **Sample library** | Ten made-up papers, notes, two drafts and a reading plan, with seven things to try. One click adds it, one click removes all of it. |
+| **Privacy Center** | Settings, Privacy lists everything that can send something off your Mac: what it sends, to whom and what you get. Turn each one off, or Stop All Sending at once; see what was sent in the last 30 days and delete what Passage keeps. |
+| **Sample library** | A made-up doctoral project in forensic psychology: 26 papers with 68 highlights, notes, three thesis drafts, a reading plan and a synthesis table, so every feature has something to show. One click adds it, one click removes all of it. Reset Data starts you from zero without deleting your own files. |
 
 No account, no subscription, no upload of your papers.
 
@@ -79,7 +93,7 @@ Passage is developed and used on macOS 27. Older systems down to macOS 14 are su
 2. Unzip it and move **Passage.app** to **Applications**.
 3. Open it. The first time, macOS stops the app because it is not notarised by Apple:
    open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Passage, then confirm.
-4. The setup guide opens. To look around first, choose the sample library.
+4. The setup guide opens. Its Privacy step shows that nothing that sends is on until you turn it on. To look around first, choose the sample library.
 
 Prefer the terminal? This removes the download flag so the app opens straight away:
 
@@ -92,8 +106,10 @@ The [installation guide](docs/INSTALL.md) covers the first steps, permissions, u
 ## Privacy
 
 - Your papers, notes, drafts and the search index stay on your Mac. Search and text recognition run on the device.
-- Network requests happen in three cases only. Updates: once a day, and when you press Check Now, the app reads the list of releases on GitHub, and it downloads a release when you choose to install it. The AI helper: only if you switch it on and pick a method that is not on your Mac; then your question and the passages found for it go to the provider you chose. Find Online: only when you press it on a paper and agree; then that paper's DOI, or its title, first author and year, go to Crossref (api.crossref.org), with no account or e-mail address.
+- Nothing that sends is on until you turn it on. Settings, Privacy shows each one, when you allowed it and what was sent in the last 30 days.
+- Network requests happen in three cases only. Updates: only if you turn them on (off by default since 0.6.0); then once a day, and when you press Check Now, the app reads the list of releases on GitHub, and it downloads a release when you choose to install it. An update is installed only with a valid Ed25519 signature from Framewright, the right checksum and the same code signature. The AI helper: only if you switch it on and pick a method that is not on your Mac; then your question and the passages found for it go to the provider you chose. Find Online: only when you press it on a paper and agree; then that paper's DOI, or its title, first author and year, go to Crossref (api.crossref.org), with no account or e-mail address.
 - No analytics, no account, no telemetry.
+- Summaries, tags, translation, table reading and voice search run on the device. Voice search asks for the **Microphone** and **Speech Recognition** only when you first use it, and refuses rather than send audio to Apple's servers.
 - One optional permission, **Accessibility**, is asked for only if you switch on automatic paste. **Reminders** and **Calendars** are asked for only if you switch them on in Settings, Library; Passage then changes only the reminders and events it made.
 
 ## Using it
@@ -142,6 +158,9 @@ Passage check draft.md --db index.sqlite [--bib refs.bib]
 Passage render draft.md out.pdf --db index.sqlite
 Passage latex draft.md out.zip --db index.sqlite
 Passage bibtex library.bib --db index.sqlite
+Passage claims draft.md
+Passage tables paper.pdf [PAGE]
+Passage map --db index.sqlite
 Passage stats
 ```
 
@@ -181,6 +200,8 @@ A build without a signing identity is ad hoc signed, and macOS then treats every
 - Citations and reference lists follow APA 7. Passage does not know the formatting rules of your university; check the exported paper against your department's template.
 - Zotero support reads the library as it is on disk. It was built against the Zotero file format and tested with small libraries, not yet with a large one.
 - Scans in two columns have not been tested.
+- Tables are read from the page image: simple tables come out well, tables with several header levels can put a value in the wrong column. Check a table against the PDF before you quote it. Charts are not read.
+- Summaries, tags and the Sources and Compare Views features match meaning, not truth: a match means the subject fits, not that a source proves a claim.
 - The AI helper is optional and newer than the rest of the app; its methods (on this Mac, a ChatGPT or Claude plan, API keys) have had less testing.
 - The interface is in English.
 
