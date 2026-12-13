@@ -29,6 +29,10 @@ extension Color {
 /// Every text pair passes WCAG AA 4.5:1 in both light and dark.
 enum Desk {
     static let canvas = NSColor.pair(0xCDD1E4, 0x14152A)
+    /// The Reading Room (0.12): the window itself is paper by day, so papers, quotes and lists sit on one sheet.
+    static let paper = NSColor.pair(0xFAF7EF, 0x14152A)
+    /// Cards on the paper: a shade lighter by day, the dark card at night.
+    static let sheet = NSColor.pair(0xFFFDF8, 0x22254A)
     static let side = NSColor.pair(0xF3EFE4, 0x1B1D35)
     static let card = NSColor.pair(0xFAF7EF, 0x22254A)
     static let line = NSColor.pair(0xE2DCCD, 0x363A66)
@@ -89,8 +93,8 @@ struct Palette: Identifiable, Equatable {
                                 sidebar: .clear, content: .clear, card: .clear, accent: .accentColor)
 
     static let passage = Palette(id: "passage", name: "Passage", group: .premium, dark: false,
-                                 sidebar: Color(nsColor: Desk.side), content: Color(nsColor: Desk.canvas),
-                                 card: Color(nsColor: Desk.card), accent: Color(nsColor: Desk.primaryText),
+                                 sidebar: Color(nsColor: Desk.side), content: Color(nsColor: Desk.paper),
+                                 card: Color(nsColor: Desk.sheet), accent: Color(nsColor: Desk.primaryText),
                                  adaptive: true, fill: Color(nsColor: Desk.primary))
 
     /// The premium styles come from PassageCore (Styles.swift), so the iPad app shows the same colours;
@@ -145,7 +149,9 @@ final class Appearance: ObservableObject {
 
     private init() {
         mode = d.string(forKey: "look.mode") ?? "system"
-        let saved = d.string(forKey: "look.style") ?? "native"
+        // from 0.12 the Passage style (paper, serif titles) is the default: a style that was picked is kept, and a copy that
+        // never had one picked (new, or left on macOS) starts with Passage
+        let saved = d.string(forKey: "look.style") ?? "passage"
         // styles that no longer exist (the country styles were removed) fall back to macOS
         styleID = Palette.all.contains { $0.id == saved } ? saved : "native"
         textSize = d.object(forKey: "look.textSize") as? Double ?? 15
@@ -197,6 +203,24 @@ final class Appearance: ObservableObject {
     var highlight: Color { palette.adaptive ? Color(nsColor: Desk.highlight) : .yellow }
     var success: Color { palette.adaptive ? Color(nsColor: Desk.success) : .green }
     var danger: Color { palette.adaptive ? Color(nsColor: Desk.danger) : .red }
+
+    // MARK: Reading Room tokens (top bar, Search, Dashboard)
+
+    /// The window's own background: paper in the Passage style, the style's content colour or the system's otherwise.
+    var paper: Color { styled ? palette.content : Color(nsColor: .windowBackgroundColor) }
+    /// Main text. The Passage style uses its ink; other styles the system label.
+    var ink: Color { palette.adaptive ? Color(nsColor: Desk.ink) : .primary }
+    /// Secondary text that still passes 4.5:1 (the system's secondary label does not on every background).
+    var muted: Color { palette.adaptive ? Color(nsColor: Desk.muted) : .primary.opacity(0.7) }
+    /// Hairlines between regions.
+    var line: Color { palette.adaptive ? Color(nsColor: Desk.line) : Color.primary.opacity(0.14) }
+    /// A quiet fill for the selected result and the empty part of progress bars.
+    var soft: Color { palette.adaptive ? Color(nsColor: Desk.primarySoft) : accent.opacity(0.14) }
+    /// Titles of papers, drafts and sections: the reading serif (New York unless Georgia was chosen).
+    func title(_ size: Double, _ weight: Font.Weight = .regular) -> Font {
+        let s = size * scale
+        return readingFont == "georgia" ? .custom("Georgia", size: s).weight(weight) : .system(size: s, weight: weight, design: .serif)
+    }
 
     /// Background and text of reading surfaces; automatic follows the style (light card) or the system.
     var readingBG: Color { effectiveSurface.colors?.bg ?? Color(nsColor: .textBackgroundColor) }
@@ -306,7 +330,8 @@ final class TintedPDFContainer: NSView {
         tint.layer?.backgroundColor = nil
         tint.layer?.compositingFilter = nil
         pdf.contentFilters = []
-        pdf.backgroundColor = .underPageBackgroundColor
+        // in the Passage style the page lies on the paper of the window, not on the system's grey backdrop
+        pdf.backgroundColor = surface == .desk ? Desk.sheet : .underPageBackgroundColor
         switch surface {
         case .sepia, .snow, .desk:
             let c = surface == .desk ? Desk.pdfPage : surface.colors!.ns.0

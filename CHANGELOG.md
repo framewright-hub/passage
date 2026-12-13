@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.0
+
+The Reading Room: a new main window on the Mac.
+
+- The sidebar is gone. A bar at the top holds Search and Dashboard, and four menus for the rest: Library (All Documents, Papers, Notes), Your Work (Highlights, Copied), Plan (Reading List, Literature Matrix, Map of Works, Synthesis) and Write (Drafts, Ask Your Library). Settings is the gear on the right. A new Go menu in the menu bar lists the same sections; Command-1 opens Search and Command-2 the Dashboard.
+- Search reads like a desk: the paper on the left, open at the page with the passage marked and the lines before it in view, and on the right the selected passage in full with its source, Copy Quote and Citation, Add to Draft and More, and the results under it. The divider between the two can be dragged, and its place is remembered. Arrow Up and Down in the search field step through the results, as do Command-Up and Command-Down.
+- Highlights use the same layout: the paper on the left, the highlight with its comment and the list on the right.
+- The Dashboard starts with what you are reading and what you are writing: the most urgent paper of the reading list with the plan as a bar, the two drafts with the nearest deadline, and your latest highlight. The counts, sources, matrix and recent copies follow below. With the sample library, the seven things to try are folded under Show.
+- Paper tone and serif titles in the Passage style, in light and dark. It is now the default: if you never picked a style, Passage switches to it with this update. A style you picked stays, and macOS and the other styles are still in Settings > Appearance.
+- The index status, Update Library and Setup moved from the sidebar to Settings; Update Library is also on the Dashboard, and the bar shows progress while Passage reads your files.
+- Fixed: after stepping to another result with the keyboard, Shift-Command-C and Option-Command-C could copy the passage that was selected before. They now always copy the passage on screen.
+- Fixed: at the smallest window size the buttons under the selected passage no longer run off the edge; they wrap to two rows.
+- Not changed: the quick search panel, the menu bar icon, the iPad app, your index, drafts and settings.
+
 ## 0.11.1
 
 - Synthesis now opens: click a number to see the highlights counted in it, a work name for everything from that work, a theme heading (or a theme in the new left list) for that theme across all works. Each highlight shows its comment, summary and tags, with Open highlight and Open PDF. Chapters come first, then tags; filter, sort, totals, and export to CSV or Markdown with the quotes.

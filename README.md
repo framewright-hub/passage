@@ -114,7 +114,7 @@ The [installation guide](docs/INSTALL.md) covers the first steps, permissions, u
 
 ## Using it
 
-- **Main window**: Search, Dashboard, your library, highlights, reading list, matrix, drafts and settings in the sidebar. Command + F jumps to search from anywhere.
+- **Main window**: Search and Dashboard in the bar at the top, with the Library, Your Work, Plan and Write menus for your documents, highlights, reading list, matrix and drafts; Settings is the gear on the right. Command + F jumps to search from anywhere.
 - **Quick search**: Control + Option + Space, or the icon in the menu bar.
 
 | Keys | Action |

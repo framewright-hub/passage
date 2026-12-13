@@ -36,10 +36,10 @@ open /Applications/Passage.app
 
 ## 4. First steps
 
-A setup guide opens the first time. Every step can be skipped and reopened later from **Setup** at the bottom of the sidebar.
+A setup guide opens the first time. Every step can be skipped and reopened later from **Setup** in **Settings** (the gear at the top right).
 
-- **No papers at hand?** Choose the sample library: ten made-up papers, notes, two drafts and a reading plan. The Dashboard then lists seven things to try. **Remove Sample** takes all of it away again.
-- **Your own library**: in **Settings → Library** add your Zotero folder, a folder of PDFs, or a folder of notes. Passage reads them and builds its index in the background; the sidebar shows the progress. Your files are only read, never changed.
+- **No papers at hand?** Choose the sample library: ten made-up papers, notes, two drafts and a reading plan. The Dashboard then offers seven things to try (press **Show**). **Remove Sample** takes all of it away again.
+- **Your own library**: in **Settings → Library** add your Zotero folder, a folder of PDFs, or a folder of notes. Passage reads them and builds its index in the background; the bar at the top shows the progress. Your files are only read, never changed.
 - **Quick search**: press Control + Option + Space in any app (or the shortcut you choose in Settings).
 
 Passage keeps a small icon in the menu bar. Closing the window does not quit the app, so quick search keeps working.
@@ -81,6 +81,6 @@ Your drafts are ordinary Markdown files in **Documents/Passage Drafts** (or the 
 ## Troubleshooting
 
 - **“Passage is damaged and can't be opened”**: the download flag is still set. Run the `xattr` command from step 3.
-- **A paper is missing from search**: press the refresh arrow at the bottom of the sidebar. For a scan, the first text recognition on a Mac can take about a minute.
+- **A paper is missing from search**: press **Update Library** on the Dashboard. For a scan, the first text recognition on a Mac can take about a minute.
 - **Search finds nothing useful**: use a few more words about the idea, not the exact sentence. The model is trained on English.
 - **Automatic paste stopped working after an update**: open System Settings → Privacy & Security → Accessibility and switch Passage off and on again.

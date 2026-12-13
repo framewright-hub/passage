@@ -287,13 +287,6 @@ struct DraftList: View {
                 }
             }
         }
-        .toolbar {
-            ToolbarItem { Button { drafts.newDraft() } label: { Label("New Draft", systemImage: "square.and.pencil") }.help("New draft (Markdown file)") }
-            ToolbarItem {
-                Button { drafts.importDocument() } label: { Label("Import", systemImage: "square.and.arrow.down.on.square") }
-                    .help("Import a paper started elsewhere: Word, RTF, OpenDocument, Markdown or text. Your file is not changed.")
-            }
-        }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             for p in providers {
                 _ = p.loadObject(ofClass: URL.self) { url, _ in

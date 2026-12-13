@@ -148,8 +148,16 @@ struct SettingsHome: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                Text("Settings").font(look.title(34, .medium))
                 Text("Choose a tile to change it. Everything here is stored on this Mac.")
                     .font(.callout).foregroundStyle(.secondary)
+                // the state of the index and the setup guide, which the sidebar used to hold
+                HStack(alignment: .top, spacing: 14) {
+                    IndexStatus(lib: lib).frame(maxWidth: 360)
+                    SetupRow(lib: lib).frame(maxWidth: 220)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(look.styled ? look.palette.card : Color(nsColor: .controlBackgroundColor)))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(look.line))
+                }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 360), spacing: 14)], alignment: .leading, spacing: 14) {
                     ForEach(SettingsCategory.shown) { tile($0) }
                 }
@@ -367,7 +375,7 @@ struct LibrarySettings: View {
             Text("Scanned PDFs are read with text recognition on this Mac. Initials, journal, volume, pages and DOI come from Zotero, the BibTeX file and any .bib file in the PDF folder.")
                 .font(.caption).foregroundStyle(.secondary)
             Text(ai.provider == .off
-                 ? "Organize with AI sorts the files of the PDF folder or the notes folder into topic folders. Turn on the AI helper first (AI Helper in the sidebar of Settings)."
+                 ? "Organize with AI sorts the files of the PDF folder or the notes folder into topic folders. Turn on the AI helper first (Settings > AI Helper)."
                  : "Organize with AI proposes topic folders for the files in the PDF folder or the notes folder. You see the proposal first; files are only moved, and the move can be undone here.")
                 .font(.caption).foregroundStyle(.secondary)
         }

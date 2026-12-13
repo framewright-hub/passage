@@ -222,7 +222,7 @@ struct SetupWizardView: View {
                 Divider().padding(.vertical, 10)
                 HStack {
                     Button("Leave Setup") { setup.leave() }
-                        .help("Close the setup. Your progress is kept; open it again from Setup in the sidebar.")
+                        .help("Close the setup. Your progress is kept; open it again from Setup in Settings.")
                     Spacer()
                     if !setup.isFirst { Button("Back") { setup.back() } }
                     if setup.current.counts { Button("Skip") { setup.skip() }.help("Leave this step for later") }
@@ -293,7 +293,7 @@ struct SetupWizardView: View {
             switch setup.current {
             case .welcome:
                 text("Passage finds the passage you half remember in your own papers and notes, by meaning, and copies it with an APA 7 citation and page number. Finding and citing work on this Mac, without going online.")
-                text("This setup takes a few minutes. Every step can be skipped and you can leave at any time; the ring in the sidebar shows what is still open.")
+                text("This setup takes a few minutes. Every step can be skipped and you can leave at any time; the ring next to Setup in Settings shows what is still open.")
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Setup.steps.filter(\.counts)) { s in Label(s.title, systemImage: s.icon).font(.callout) }
                 }
@@ -366,7 +366,7 @@ struct SetupWizardView: View {
                 if setup.percent >= 100 {
                     text("Everything is set up. Press \(QuickSearchKey.shared.spec.name) in any app to find a passage.")
                 } else {
-                    text("Setup is \(setup.percent)% done. The steps marked open or skipped can be finished later from Setup in the sidebar.")
+                    text("Setup is \(setup.percent)% done. The steps marked open or skipped can be finished later from Setup in Settings.")
                     ForEach(Setup.steps.filter { $0.counts && !setup.isDone($0) }) { s in
                         Button { setup.current = s } label: { Label(s.title, systemImage: setup.isSkipped(s) ? "arrow.uturn.right.circle" : "circle") }
                             .buttonStyle(.link)

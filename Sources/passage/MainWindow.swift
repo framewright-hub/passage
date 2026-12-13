@@ -65,8 +65,18 @@ final class MainModel: ObservableObject {
     func step(_ d: Int) {
         let list = section == .highlights ? lib.annotations : shownResults
         guard !list.isEmpty else { return }
-        let i = list.firstIndex { $0.id == selectedHit } ?? -1
+        // when the filters hid the chosen result, Search shows the first one: step from that, not from nowhere
+        let i = list.firstIndex { $0.id == selectedHit } ?? (section == .search ? 0 : -1)
         selectedHit = list[max(0, min(list.count - 1, i + d))].id
+    }
+
+    /// The passage whose quote is on screen now: what Shift-Command-C and Option-Command-C copy.
+    var displayedHit: Hit? {
+        switch section {
+        case .search: return shownResults.first { $0.id == selectedHit } ?? shownResults.first
+        case .highlights: return currentHit
+        default: return nil
+        }
     }
 
     var currentHit: Hit? {
@@ -80,42 +90,31 @@ final class MainModel: ObservableObject {
 
 // MARK: - Root
 
+/// The Reading Room: the top bar, then one section. Search and Highlights put the page next to the quote,
+/// lists sit next to what they open, and the dashboard, matrix, drafts and settings use the whole width.
 struct MainView: View {
     @ObservedObject var lib: Library
     @ObservedObject var model: MainModel
     @ObservedObject var setup = Setup.shared
     @ObservedObject var look = Appearance.shared
 
-    /// Matrix and drafts need the whole width, so they use two columns instead of three.
-    var wide: Bool { model.section == .dashboard || model.section == .matrix || model.section == .drafts || model.section == .settings }
-
     var body: some View {
-        Group {
-            if wide {
-                NavigationSplitView {
-                    Sidebar(lib: lib, model: model).navigationSplitViewColumnWidth(min: 190, ideal: 215, max: 280)
-                } detail: {
-                    WideColumn(lib: lib, model: model).chrome()
-                }
-            } else {
-                NavigationSplitView {
-                    Sidebar(lib: lib, model: model).navigationSplitViewColumnWidth(min: 190, ideal: 215, max: 280)
-                } content: {
-                    ContentColumn(lib: lib, model: model).chrome()
-                        .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 560)
-                } detail: {
-                    DetailColumn(lib: lib, model: model).chrome()
-                }
-            }
+        VStack(spacing: 0) {
+            TopBar(lib: lib, model: model)
+            section.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .toolbar {
-            if model.section == .search || model.section == .highlights {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Button { model.step(-1) } label: { Label("Previous", systemImage: "chevron.up") }
-                        .keyboardShortcut(.upArrow, modifiers: .command).help("Previous passage (Command-Up)")
-                    Button { model.step(1) } label: { Label("Next", systemImage: "chevron.down") }
-                        .keyboardShortcut(.downArrow, modifiers: .command).help("Next passage (Command-Down)")
-                }
+        .foregroundStyle(look.ink)
+        .background(look.styled ? AnyView(ChromeBackground(sidebar: false)) : AnyView(Color(nsColor: .windowBackgroundColor)))
+        .ignoresSafeArea(.container, edges: .top)
+        .overlay(alignment: .bottom) {
+            if !model.flash.isEmpty {
+                Label(model.flash, systemImage: "checkmark.circle.fill")
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.regularMaterial, in: Capsule())
+                    .shadow(radius: 6, y: 2)
+                    .padding(.bottom, 18)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .tint(look.tint)
@@ -124,14 +123,68 @@ struct MainView: View {
         .background {
             // Command-F jumps to the search field from anywhere in the window
             Button("") { model.section = .search; model.focusSearch += 1 }.keyboardShortcut("f", modifiers: .command).hidden()
+            if model.section == .search || model.section == .highlights {
+                Button("") { model.step(-1) }.keyboardShortcut(.upArrow, modifiers: .command).hidden()
+                Button("") { model.step(1) }.keyboardShortcut(.downArrow, modifiers: .command).hidden()
+                // Copying by keyboard lives here, on buttons that are always in the window, and asks the model for the
+                // passage on screen at the moment of the press. On the visible buttons the shortcut kept the passage
+                // it was made with.
+                Button("") { if let h = model.displayedHit { model.show(flash: lib.copy(h, mode: 0)) } }
+                    .keyboardShortcut("c", modifiers: [.command, .shift]).hidden()
+                Button("") { if let h = model.displayedHit, !lib.isNote(h) { model.show(flash: lib.copy(h, mode: 1)) } }
+                    .keyboardShortcut("c", modifiers: [.command, .option]).hidden()
+            }
         }
         .id(look.styleID)
+    }
+
+    @ViewBuilder var section: some View {
+        switch model.section {
+        case .search:
+            SearchRoom(lib: lib, model: model).chrome()
+        case .highlights:
+            HighlightRoom(lib: lib, model: model).chrome()
+        case .dashboard, .matrix, .drafts, .settings:
+            WideColumn(lib: lib, model: model).chrome()
+        default:
+            PaneSplit(key: "list", fraction: 0.32, minLeading: 300, minTrailing: 440) {
+                VStack(spacing: 0) {
+                    header
+                    ContentColumn(lib: lib, model: model)
+                }
+                .chrome()
+            } trailing: {
+                DetailColumn(lib: lib, model: model).chrome()
+            }
+        }
+    }
+
+    /// What the list is, where the window title used to say it.
+    @ViewBuilder var header: some View {
+        switch model.section {
+        case .all: PaneHeader(title: "All Documents", subtitle: "\(lib.docs.count) documents") {}
+        case .papers: PaneHeader(title: "Papers", subtitle: "\(lib.docs.filter { !$0.isNote }.count) documents") {}
+        case .notes: PaneHeader(title: "Notes", subtitle: "\(lib.docs.filter { $0.isNote }.count) documents") {}
+        case .copied:
+            PaneHeader(title: "Copied", subtitle: "\(lib.history.count) items") {
+                if !lib.history.isEmpty {
+                    Button { CopiedList.copyAllCitations(lib: lib, model: model) } label: { Label("Copy all citations", systemImage: "list.bullet.clipboard").labelStyle(.iconOnly) }
+                        .buttonStyle(.borderless).help("Copy the distinct sources you have cited, one per line")
+                }
+            }
+        case .ask: PaneHeader(title: "Ask Your Library") {}
+        case .reading: PaneHeader(title: "Reading List") {}
+        case .map: PaneHeader(title: "Map of Works") {}
+        case .synthesis: PaneHeader(title: "Synthesis") {}
+        default: EmptyView()
+        }
     }
 }
 
 struct WideColumn: View {
     @ObservedObject var lib: Library
     @ObservedObject var model: MainModel
+    @ObservedObject var drafts = Drafts.shared
     var body: some View {
         switch model.section {
         case .settings:
@@ -139,9 +192,19 @@ struct WideColumn: View {
         case .dashboard:
             DashboardView(lib: lib, model: model)
         case .drafts:
-            HSplitView {
-                DraftList(drafts: Drafts.shared).frame(minWidth: 220, idealWidth: 250, maxWidth: 320)
-                DraftDetail(drafts: Drafts.shared, lib: lib).frame(minWidth: 520)
+            PaneSplit(key: "drafts", fraction: 0.2, minLeading: 220, minTrailing: 520) {
+                VStack(spacing: 0) {
+                    PaneHeader(title: "Drafts") {
+                        Button { drafts.newDraft() } label: { Label("New Draft", systemImage: "square.and.pencil").labelStyle(.iconOnly) }
+                            .buttonStyle(.borderless).help("New draft (Markdown file)")
+                        Button { drafts.importDocument() } label: { Label("Import", systemImage: "square.and.arrow.down.on.square").labelStyle(.iconOnly) }
+                            .buttonStyle(.borderless)
+                            .help("Import a paper started elsewhere: Word, RTF, OpenDocument, Markdown or text. Your file is not changed.")
+                    }
+                    DraftList(drafts: drafts)
+                }
+            } trailing: {
+                DraftDetail(drafts: drafts, lib: lib).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         default:
             VStack(spacing: 0) {
@@ -151,73 +214,6 @@ struct WideColumn: View {
             }
             .navigationTitle("Literature Matrix")
         }
-    }
-}
-
-// MARK: - Sidebar
-
-struct Sidebar: View {
-    @ObservedObject var lib: Library
-    @ObservedObject var model: MainModel
-    @ObservedObject var study = Study.shared
-    @ObservedObject var updater = Updater.shared
-
-    var papers: Int { lib.docs.filter { !$0.isNote }.count }
-    var notes: Int { lib.docs.filter { $0.isNote }.count }
-
-    var body: some View {
-        List(selection: $model.section) {
-            Label("Search", systemImage: "text.magnifyingglass").tag(SidebarSection.search)
-            Label("Dashboard", systemImage: "square.grid.2x2").tag(SidebarSection.dashboard)
-            SwiftUI.Section("Library") {
-                row("All Documents", "books.vertical", lib.docs.count, .all)
-                row("Papers", "doc.richtext", papers, .papers)
-                row("Notes", "note.text", notes, .notes)
-            }
-            SwiftUI.Section("Your Work") {
-                row("Highlights", "highlighter", lib.annotations.count, .highlights)
-                row("Copied", "doc.on.clipboard", lib.history.count, .copied)
-            }
-            SwiftUI.Section("Plan") {
-                Label("Reading List", systemImage: "calendar.badge.clock").badge(Study.shared.overdueCount).tag(SidebarSection.reading)
-                Label("Literature Matrix", systemImage: "tablecells").tag(SidebarSection.matrix)
-                Label("Map of Works", systemImage: "point.3.connected.trianglepath.dotted").tag(SidebarSection.map)
-                Label("Synthesis", systemImage: "square.grid.3x3.topleft.filled").tag(SidebarSection.synthesis)
-            }
-            SwiftUI.Section("Write") {
-                row("Drafts", "square.and.pencil", Drafts.shared.items.count, .drafts)
-                row("Ask Your Library", "bubble.left.and.text.bubble.right", Assistant.shared.history.count, .ask)
-            }
-        }
-        .listStyle(.sidebar)
-        .chrome(sidebar: true)
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 2) {
-                IndexStatus(lib: lib).padding(.bottom, 4)
-                SetupRow(lib: lib)
-                Button { model.settingsCategory = nil; model.section = .settings } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "gearshape").frame(width: 18)
-                        Text("Settings")
-                        Spacer()
-                        if updater.available != nil {
-                            Text("Update").font(.caption.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(Capsule().fill(Appearance.shared.tint)).foregroundStyle(.white)
-                        }
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 7)
-                    .contentShape(Rectangle())
-                    .background(RoundedRectangle(cornerRadius: 7).fill(model.section == .settings ? Appearance.shared.accent.opacity(0.2) : .clear))
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(",", modifiers: .command)
-            }
-            .padding(10)
-        }
-    }
-
-    func row(_ title: String, _ icon: String, _ count: Int, _ tag: SidebarSection) -> some View {
-        Label(title, systemImage: icon).badge(count).tag(tag)
     }
 }
 
@@ -237,7 +233,7 @@ struct IndexStatus: View {
                 Text("\(lib.docs.count) documents · \(lib.passageCount.formatted()) passages")
                 HStack(spacing: 4) {
                     Text(lib.lastUpdated.map { "\(lib.lastSummary), \($0.formatted(date: .omitted, time: .shortened))" } ?? lib.lastSummary)
-                        .foregroundStyle(.secondary).lineLimit(2)
+                        .foregroundStyle(Appearance.shared.muted).lineLimit(2)
                     Spacer(minLength: 4)
                     Button { lib.startIndexing() } label: { Image(systemName: "arrow.clockwise") }
                         .buttonStyle(.borderless).help("Update the index now")
@@ -248,7 +244,8 @@ struct IndexStatus: View {
         .font(.caption)
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.5)))
+        .background(RoundedRectangle(cornerRadius: 8).fill(Appearance.shared.styled ? Appearance.shared.palette.card : Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Appearance.shared.line))
     }
 }
 
@@ -261,7 +258,7 @@ struct ContentColumn: View {
     var body: some View {
         Group {
             switch model.section {
-            case .search: SearchList(lib: lib, model: model)
+            case .search: EmptyView()   // SearchRoom
             case .all: DocList(lib: lib, model: model, docs: lib.docs, title: "All Documents")
             case .papers: DocList(lib: lib, model: model, docs: lib.docs.filter { !$0.isNote }, title: "Papers")
             case .notes: DocList(lib: lib, model: model, docs: lib.docs.filter { $0.isNote }, title: "Notes")
@@ -279,109 +276,6 @@ struct ContentColumn: View {
     }
 }
 
-struct SearchList: View {
-    @ObservedObject var lib: Library
-    @ObservedObject var model: MainModel
-    @ObservedObject var look = Appearance.shared
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if lib.hasSources {
-                SearchHeader(model: model)
-                Divider()
-            }
-            Group {
-                if !lib.hasSources {
-                    ContentUnavailableView {
-                        Label("No library yet", systemImage: "books.vertical")
-                    } description: {
-                        Text("Add your Zotero library, a folder of PDFs or your notes in Settings.")
-                    } actions: {
-                        Button("Open Settings") { AppController.shared?.showSettings() }
-                        Button("Try the Sample Library") { SampleLibrary.install(lib: lib) }
-                            .help("Ten short made-up forensic psychology papers with notes, drafts and a reading plan, to learn Passage before adding your own")
-                    }
-                } else if !model.searched {
-                    ContentUnavailableView {
-                        Label("Find a passage", systemImage: "text.magnifyingglass")
-                    } description: {
-                        Text("Describe what you remember in your own words, for example\n\u{201C}juries trust confident eyewitnesses too much\u{201D}.\nEverything is searched on this Mac only.")
-                    }
-                } else if model.shownResults.isEmpty {
-                    ContentUnavailableView.search(text: model.query)
-                } else {
-                    List(model.shownResults, selection: $model.selectedHit) { h in
-                        PassageRow(lib: lib, hit: h, query: model.query).tag(h.id)
-                    }
-                    .listStyle(.inset)
-                }
-            }
-            .frame(maxHeight: .infinity)
-        }
-        .navigationTitle("Search")
-        .navigationSubtitle(model.searched ? "\(model.shownResults.count) passages" : "")
-    }
-}
-
-/// The main control of the app: a large search field, filters and the number of results.
-struct SearchHeader: View {
-    @ObservedObject var model: MainModel
-    @ObservedObject var look = Appearance.shared
-    @FocusState private var focused: Bool
-    @State private var showCompare = false
-    @ObservedObject var voice = VoiceSearch.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let m = voice.message { Label(m, systemImage: "mic.slash").font(.caption).foregroundStyle(.orange) }
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).font(look.ui(15))
-                TextField("Describe the passage you remember", text: $model.query)
-                    .textFieldStyle(.plain).font(look.ui(17)).focused($focused)
-                    .onSubmit { model.runSearch(model.query) }
-                if !model.query.isEmpty {
-                    Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                        .buttonStyle(.plain).help("Clear")
-                }
-                if voice.enabled {
-                    Button {
-                        voice.toggle { text, final in model.query = text; if final { model.runSearch(text) } }
-                    } label: { Image(systemName: voice.listening ? "mic.fill" : "mic").foregroundStyle(voice.listening ? Color.red : .secondary) }
-                        .buttonStyle(.plain).help(voice.listening ? "Stop listening" : "Say what you remember")
-                }
-            }
-            .padding(.horizontal, 12)
-            .frame(height: 44)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .textBackgroundColor).opacity(look.styled ? 0.9 : 1)))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(focused ? look.accent : Color.secondary.opacity(0.3), lineWidth: focused ? 2 : 1))
-            HStack(spacing: 6) {
-                ForEach([("all", "All"), ("papers", "Papers"), ("highlights", "Highlights"), ("notes", "Notes")], id: \.0) { id, title in
-                    Button { model.filter = id } label: {
-                        Text(title).font(look.ui(12.5, .medium))
-                            .padding(.horizontal, 11).padding(.vertical, 4)
-                            .background(Capsule().fill(model.filter == id ? look.accent.opacity(0.18) : Color.clear))
-                            .overlay(Capsule().stroke(model.filter == id ? look.accent : Color.secondary.opacity(0.35), lineWidth: 1))
-                            .foregroundStyle(model.filter == id ? look.accent : .primary)
-                    }
-                    .buttonStyle(.plain)
-                }
-                YearFilterMenu(model: model)
-                if model.searched && model.shownResults.count >= 2 {
-                    Button { showCompare = true } label: { Label("Compare Views", systemImage: "arrow.left.arrow.right").font(look.ui(12.5, .medium)) }
-                        .buttonStyle(.borderless).foregroundStyle(.secondary)
-                        .help("Find results that point in opposite directions")
-                        .popover(isPresented: $showCompare, arrowEdge: .bottom) { DisagreementPanel(lib: Library.shared, hits: model.shownResults) }
-                }
-                Spacer()
-                if model.searched { Text("\(model.shownResults.count) results").font(look.ui(12)).foregroundStyle(.secondary) }
-            }
-        }
-        .padding(12)
-        .onAppear { focused = true }
-        .onChange(of: model.focusSearch) { _, _ in focused = true }
-    }
-}
-
 struct PassageRow: View {
     @ObservedObject var lib: Library
     @ObservedObject var look = Appearance.shared
@@ -389,28 +283,7 @@ struct PassageRow: View {
     var showTitle = true
     var query = ""
 
-    /// Words of the query (4 letters or more, or exact) shown in bold in the passage.
-    var marked: AttributedString {
-        var a = AttributedString(hit.text)
-        let words = query.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init).filter { $0.count >= 4 }
-        guard !words.isEmpty else { return a }
-        let lower = hit.text.lowercased()
-        for w in Set(words) {
-            let stem = String(w.prefix(max(4, w.count - 2)))
-            var from = lower.startIndex
-            while let r = lower.range(of: stem, range: from..<lower.endIndex) {
-                var end = r.upperBound
-                while end < lower.endIndex, lower[end].isLetter { end = lower.index(after: end) }
-                let start = lower.distance(from: lower.startIndex, to: r.lowerBound), len = lower.distance(from: r.lowerBound, to: end)
-                if let lo = a.index(a.startIndex, offsetByCharacters: start) as AttributedString.Index?,
-                   let hi = a.index(lo, offsetByCharacters: len) as AttributedString.Index? {
-                    a[lo..<hi].font = look.ui(14, .bold)
-                }
-                from = end
-            }
-        }
-        return a
-    }
+    var marked: AttributedString { markedPassage(hit.text, query: query, bold: look.ui(14, .bold)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -596,17 +469,9 @@ struct CopiedList: View {
         }
         .navigationTitle("Copied")
         .navigationSubtitle("\(lib.history.count) items")
-        .toolbar {
-            if model.section == .copied && !lib.history.isEmpty {
-                ToolbarItem {
-                    Button { copyAllCitations() } label: { Label("Copy all citations", systemImage: "list.bullet.clipboard") }
-                        .help("Copy the distinct sources you have cited, one per line")
-                }
-            }
-        }
     }
 
-    func copyAllCitations() {
+    static func copyAllCitations(lib: Library, model: MainModel) {
         var seen = Set<String>(), lines: [String] = []
         for r in lib.history.reversed() where !seen.contains(r.title) && r.citation != "your note" {
             seen.insert(r.title); lines.append("\(r.title)  \(r.citation)")
@@ -626,9 +491,7 @@ struct DetailColumn: View {
     var body: some View {
         Group {
             switch model.section {
-            case .search, .highlights:
-                if let h = model.currentHit { PassageDetail(lib: lib, model: model, hit: h) }
-                else { placeholder("Select a passage", "It opens here on its page, highlighted, with the citation ready to copy.") }
+            case .search, .highlights: EmptyView()   // SearchRoom and HighlightRoom
             case .all, .papers, .notes:
                 if let d = lib.docs.first(where: { $0.id == model.selectedDoc }) { DocDetail(lib: lib, model: model, doc: d) }
                 else { placeholder("Select a document", "") }
@@ -650,150 +513,10 @@ struct DetailColumn: View {
                 SettingsRoot(lib: lib, model: model)
             }
         }
-        .overlay(alignment: .bottom) {
-            if !model.flash.isEmpty {
-                Label(model.flash, systemImage: "checkmark.circle.fill")
-                    .font(.callout.weight(.medium))
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(.regularMaterial, in: Capsule())
-                    .shadow(radius: 6, y: 2)
-                    .padding(.bottom, 18)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
     }
 
     func placeholder(_ title: String, _ text: String) -> some View {
         ContentUnavailableView(title, systemImage: "doc.text.magnifyingglass", description: Text(text))
-    }
-}
-
-struct PassageDetail: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @ObservedObject var lib: Library
-    @ObservedObject var model: MainModel
-    @ObservedObject var look = Appearance.shared
-    let hit: Hit
-
-    var isPDF: Bool { hit.path.lowercased().hasSuffix(".pdf") }
-    var ref: RefMeta? { lib.refs[hit.citekey] }
-
-    /// "Journal, 18(2), 101-124" when the reference is known.
-    var source: String? {
-        guard let r = ref, let c = r.container, !c.isEmpty else { return nil }
-        var s = c
-        if let v = r.volume, !v.isEmpty { s += ", \(v)"; if let i = r.issue, !i.isEmpty { s += "(\(i))" } }
-        if let p = r.pages, !p.isEmpty { s += ", " + p.replacingOccurrences(of: "--", with: "\u{2013}") }
-        return s
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(hit.title).font(look.ui(14, .semibold)).lineLimit(1)
-                Spacer()
-                Text([lib.isNote(hit) ? "Note" : (hit.kind == "highlight" ? "Highlight" : "Paper"), hit.pageLabel.map { "page \($0)" }]
-                        .compactMap { $0 }.joined(separator: " \u{00B7} "))
-                    .font(look.ui(12.5)).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 18).padding(.vertical, 12)
-            Divider()
-            // the page view is as tall as the window leaves room for (card and header taken off), never less than 420
-            GeometryReader { geo in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        card
-                        ContextBlock(lib: lib, hit: hit)
-                        if isPDF {
-                            PDFKitView(path: hit.path, pageIndex: hit.pageIndex, passage: hit.text, surface: look.effectiveSurface)
-                                .frame(height: max(420, geo.size.height - 260))
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.2)))
-                        } else {
-                            NoteText(lib: lib, path: hit.path, focus: hit.text).frame(minHeight: 420)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(look.readingBG))
-                        }
-                    }
-                    .padding(16)
-                }
-            }
-        }
-    }
-
-    var card: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(hit.kind == "highlight" ? "YOUR HIGHLIGHT" : "SELECTED PASSAGE")
-                .font(look.ui(11, .semibold)).tracking(0.6).foregroundStyle(look.readingText.opacity(0.6))
-            HStack(alignment: .top, spacing: 14) {
-                RoundedRectangle(cornerRadius: 2).fill(hit.kind == "highlight" ? look.highlight : look.accent).frame(width: 3)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\u{201C}\(hit.text)\u{201D}").font(look.reading(17)).lineSpacing(look.leading)
-                        .foregroundStyle(look.readingText).textSelection(.enabled)
-                        .frame(maxWidth: 680, alignment: .leading)
-                    if let c = hit.comment {
-                        Label(c, systemImage: "text.bubble").font(look.ui(13)).foregroundStyle(look.readingText.opacity(0.75))
-                    }
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(lib.isNote(hit) ? "Your note" : [authorLine, hit.year.map { "(\($0))" }].compactMap { $0 }.joined(separator: " "))
-                    .font(look.ui(12.5, .semibold)).foregroundStyle(look.readingText)
-                if let source { Text(source).font(look.ui(12)).foregroundStyle(look.readingText.opacity(0.7)).lineLimit(2) }
-            }
-            HStack(alignment: .center, spacing: 8) {
-                Button { model.show(flash: lib.copy(hit, mode: 0)) } label: {
-                    HStack(spacing: 8) {
-                        Text(lib.isNote(hit) ? "Copy Note" : "Copy Quote and Citation").font(look.ui(13, .semibold))
-                        Text("\u{21E7}\u{2318}C").font(look.ui(11)).opacity(0.75)
-                    }
-                    .padding(.horizontal, 4)
-                }
-                .buttonStyle(.borderedProminent).controlSize(.large).fixedSize()
-                .keyboardShortcut("c", modifiers: [.command, .shift])
-                // the two common moves stay visible; the other copies go in one menu so the row fits the default window
-                if !lib.isNote(hit) {
-                    AddToDraftButton(drafts: Drafts.shared, hit: hit, model: model).controlSize(.large)
-                    Menu {
-                        Button("Copy Citation Only") { model.show(flash: lib.copy(hit, mode: 1)) }
-                        if lib.format == "apa" {
-                            Button("Copy Narrative Citation, e.g. Smith and Lee (2021, p. 4)") { model.show(flash: lib.copy(hit, mode: 2)) }
-                        }
-                        if !hit.citekey.isEmpty {
-                            Divider()
-                            Button("Copy Link to This Page") {
-                                copyLink(PassageLink.open(key: hit.citekey, page: hit.pageLabel ?? hit.pageIndex.map { String($0 + 1) }))
-                            }
-                        }
-                    } label: { Text("More").font(look.ui(12.5)) }
-                        .menuStyle(.button).controlSize(.large).fixedSize()
-                        .help("Citation only (\u{2325}\u{2318}C), narrative citation, or a passage:// link for Obsidian, Word or Shortcuts")
-                    // keeps Option-Command-C working without a visible button
-                    Button("") { model.show(flash: lib.copy(hit, mode: 1)) }
-                        .keyboardShortcut("c", modifiers: [.command, .option]).frame(width: 0, height: 0).opacity(0)
-                        .accessibilityHidden(true)
-                }
-                Spacer(minLength: 0)
-                Button { NSWorkspace.shared.open(URL(fileURLWithPath: hit.path)) } label: { Image(systemName: "arrow.up.forward.app") }
-                    .controlSize(.large).help("Open in the default app")
-            }
-        }
-        .padding(18)
-        .background(RoundedRectangle(cornerRadius: 12).fill(look.readingBG))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.secondary.opacity(0.18)))
-        // controls on a light reading surface use the light appearance, on night the dark one
-        .environment(\.colorScheme, look.cardScheme ?? colorScheme)
-    }
-
-    func copyLink(_ url: URL) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(url.absoluteString, forType: .string)
-        model.show(flash: "Link copied")
-    }
-
-    var authorLine: String? {
-        let d = DocRow(id: 0, source: "", path: "", title: "", authors: hit.authors, year: nil, citekey: "", passages: 0, annotations: 0)
-        return d.byline.isEmpty ? nil : d.byline
     }
 }
 
@@ -964,7 +687,13 @@ struct PDFKitView: NSViewRepresentable {
         if let page, let passage, let sel = PassageLocator.selection(on: page, for: passage) {
             sel.color = NSColor.systemYellow.withAlphaComponent(0.5)
             v.highlightedSelections = [sel]
-            DispatchQueue.main.async { v.go(to: sel) }
+            // show the lines before the passage too (up to the top of the page), so the quote is read in its paragraph
+            let mark = sel.bounds(for: page), sheet = page.bounds(for: v.displayBox)
+            let top = min(sheet.maxY, mark.maxY + 170)
+            let lead = CGRect(x: sheet.minX, y: mark.minY, width: sheet.width, height: max(top - mark.minY, 1))
+            // only on upright pages and for passages that fit the pane with their lead-in; otherwise go to the passage itself
+            let plain = mark.isEmpty || page.rotation % 360 != 0 || lead.height > 420
+            DispatchQueue.main.async { if plain { v.go(to: sel) } else { v.go(to: lead, on: page) } }
         } else {
             v.highlightedSelections = nil
             if let page { DispatchQueue.main.async { v.go(to: page) } }
@@ -1044,10 +773,14 @@ struct YearFilterMenu: View {
                 Text("Library: \(lo)\u{2013}\(hi)")
             }
         } label: {
-            Label(label, systemImage: "calendar").font(look.ui(12.5, .medium))
+            HStack(spacing: 6) {
+                Text(label).font(look.ui(14, .medium)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 10 * look.scale, weight: .semibold))
+            }
+            .foregroundStyle(model.hitFilter.fromYear != nil || model.hitFilter.toYear != nil ? look.accent : look.muted)
+            .padding(.horizontal, 8).padding(.vertical, 6).contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton).fixedSize()
-        .foregroundStyle(model.hitFilter.fromYear != nil || model.hitFilter.toYear != nil ? look.accent : .secondary)
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
         .help("Show only passages from works published in these years")
     }
 }

@@ -144,7 +144,7 @@ struct AppearanceSettings: View {
                 .clipShape(RoundedRectangle(cornerRadius: 5))
                 HStack(spacing: 4) {
                     Text(p.name).font(.caption).lineLimit(1)
-                    if p.group == .native { Text("Default").font(.caption).foregroundStyle(.secondary) }
+                    if p.id == "passage" { Text("Default").font(.caption).foregroundStyle(.secondary) }
                     if p.adaptive { Image(systemName: "circle.lefthalf.filled").font(.caption2).foregroundStyle(.secondary).help("Light and dark") }
                 }
             }

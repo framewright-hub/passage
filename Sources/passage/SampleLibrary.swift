@@ -290,7 +290,8 @@ enum SampleLibrary {
         Drafts.shared.refresh()
         seedStudy()
         seedThesis()
-        d.set(true, forKey: "sample.tourVisible")
+        // the seven steps start folded under Show (0.12), so the reading and the drafts are on the first screen
+        d.set(false, forKey: "sample.tourVisible")
         d.set(version, forKey: "sample.version")
         lib.startIndexing()
     }

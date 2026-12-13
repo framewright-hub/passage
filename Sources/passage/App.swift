@@ -227,6 +227,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
                     let m = self.mainModel
                     switch sec {
                     case "dashboard": m.section = .dashboard
+                    case "papers": m.section = .papers; m.selectedDoc = self.lib.docs.first { !$0.isNote }?.id
+                    case "copied": m.section = .copied; m.selectedCopy = self.lib.history.first?.id
+                    case "map": m.section = .map
+                    case "synthesis": m.section = .synthesis
                     case "highlights": m.section = .highlights; m.selectedHit = self.lib.annotations.first?.id
                     case "notes": m.section = .notes; m.selectedDoc = self.lib.docs.first { $0.isNote }?.id
                     case "settings": self.showSettings(); m.settingsCategory = env["PASSAGE_SETTINGS_CATEGORY"].flatMap(SettingsCategory.init(rawValue:))
@@ -430,12 +434,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     @objc func showMainWindow() {
         if mainWindow == nil {
             let view = FirstClickHostingView(rootView: MainView(lib: lib, model: mainModel))
-            view.sceneBridgingOptions = [.toolbars, .title]
+            // no bridging: the window keeps the name "Passage" and the sections name themselves in their own headers
+            view.sceneBridgingOptions = []
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 780),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
             w.contentView = view
+            // The Reading Room draws its own bar under the title bar. An empty unified toolbar gives the bar its
+            // height, so the close, minimise and zoom buttons sit on the bar's centre line.
+            w.toolbar = NSToolbar(identifier: "PassageBar")
             w.toolbarStyle = .unified
+            w.titleVisibility = .hidden
+            w.titlebarAppearsTransparent = true
             w.title = "Passage"
             w.setFrameAutosaveName("PassageMain")
             w.isReleasedWhenClosed = false
@@ -463,7 +473,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         }
     }
 
-    /// Settings live in the main window, under Settings at the bottom of the sidebar.
+    /// Settings live in the main window, behind the gear in the top bar.
     @objc func showSettings() {
         showMainWindow()
         mainModel.settingsCategory = nil
@@ -477,6 +487,22 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             .credits: NSAttributedString(string: "Find the passage you remember and cite it. Your library stays on your Mac; Settings > Privacy shows anything that can be sent.\nby Framewright",
                                          attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]),
         ])
+    }
+
+    /// The Go menu: the sections in the order of the top bar (nil is a separator). Search and Dashboard have keys.
+    static let sections: [(String, SidebarSection, String)?] = [
+        ("Search", .search, "1"), ("Dashboard", .dashboard, "2"), nil,
+        ("All Documents", .all, ""), ("Papers", .papers, ""), ("Notes", .notes, ""), nil,
+        ("Highlights", .highlights, ""), ("Copied", .copied, ""), nil,
+        ("Reading List", .reading, ""), ("Literature Matrix", .matrix, ""), ("Map of Works", .map, ""), ("Synthesis", .synthesis, ""), nil,
+        ("Drafts", .drafts, ""), ("Ask Your Library", .ask, ""),
+    ]
+
+    @objc func goTo(_ sender: NSMenuItem) {
+        guard AppController.sections.indices.contains(sender.tag), let entry = AppController.sections[sender.tag] else { return }
+        showMainWindow()
+        mainModel.section = entry.1
+        if entry.1 == .search { mainModel.focusSearch += 1 }
     }
 
     @objc func trySample() { showMainWindow(); SampleLibrary.install(lib: lib); mainModel.section = .all }
@@ -535,6 +561,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         edit.addItem(item("Paste", #selector(NSText.paste(_:)), "v"))
         edit.addItem(item("Select All", #selector(NSText.selectAll(_:)), "a"))
         editItem.submenu = edit; main.addItem(editItem)
+
+        // every section by name, for the keyboard and for anyone who does not want to open the bar's menus
+        let goItem = NSMenuItem(); let go = NSMenu(title: "Go")
+        for (i, entry) in AppController.sections.enumerated() {
+            guard let entry else { go.addItem(.separator()); continue }
+            let it = item(entry.0, #selector(goTo(_:)), entry.2, target: self)
+            it.tag = i
+            go.addItem(it)
+        }
+        goItem.submenu = go; main.addItem(goItem)
 
         let windowItem = NSMenuItem(); let window = NSMenu(title: "Window")
         window.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
