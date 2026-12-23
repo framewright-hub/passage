@@ -167,6 +167,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
 
     func applicationDidFinishLaunching(_ note: Notification) {
         AppController.shared = self
+        Extract.useOCRia = UserDefaults.standard.bool(forKey:"useOCRia")
         Extract.readTables = UserDefaults.standard.bool(forKey: "readTables")
         buildMainMenu()
         Appearance.shared.apply()

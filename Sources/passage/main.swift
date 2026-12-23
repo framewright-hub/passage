@@ -6,6 +6,7 @@ import PDFKit
 let usage = """
 passage: find a half-remembered passage in your papers and cite it (local, no cloud)
 
+  passage inspect-pdf FILE [--ocria] [--tables]   inspect locally without changing the library
   passage index [--pdfs DIR] [--zotero DIR] [--notes DIR]
   passage search "QUERY" [--mode hybrid|vector|keyword] [-k 5] [--format apa|apa-narrative|pandoc|latex] [--copy] [--json]
   passage eval QUERIES.json [-k 5]
@@ -45,6 +46,7 @@ if (args.isEmpty && Bundle.main.bundleURL.pathExtension == "app") || args.first 
 guard let command = args.first else { print(usage); exit(0) }
 args.removeFirst()
 if CommandLine.arguments.contains("--tables") { Extract.readTables = true }   // index: also read tables from page images
+Extract.useOCRia = flag("--ocria")
 let bibOpt = option("--bib")
 let zoteroRefOpt = option("--refs-zotero")
 let dbPath = option("--db") ?? ProcessInfo.processInfo.environment["PASSAGE_DB"] ?? "passage.sqlite"
@@ -66,6 +68,10 @@ func embedder(for store: Store, indexing: Bool) throws -> Embedder {
 
 do {
     switch command {
+    case "inspect-pdf":
+        guard let file = args.first, let result = Extract.pdf(at:expand(file)) else { fail("Expected readable PDF") }
+        print("pages=\(result.pageCount) scanned=\(result.ocrPages)")
+        for c in result.chunks { print("[\((c.pageIndex ?? -1) + 1) \(c.kind)] \(c.text)") }
     case "index":
         let store = try Store(path: dbPath)
         let embedder = try embedder(for: store, indexing: true)

@@ -19,7 +19,8 @@ enum Extract {
     static let referenceHeadings: Set<String> = ["references", "bibliography", "works cited", "literature cited", "reference list"]
 
     /// Raised when the way text is read from PDFs changes; an index made by an older way is read again.
-    static let version = "2"
+    nonisolated(unsafe) static var useOCRia = false
+    static var version: String { useOCRia ? "2-ocria-pilot" : "2" }
 
     /// Lines with letters only, digits and spacing removed: the same running head on page 3 and page 4 compares equal.
     static func lineKey(_ line: String) -> String {
@@ -194,7 +195,17 @@ enum Extract {
         // would otherwise need more than 10 GB before the first page is read.
         var ocrText: [Int: String] = [:]
         let lock = NSLock()
-        let scanned = (0..<doc.pageCount).filter { pi in doc.page(at: pi).map(needsOCR) ?? false }
+        var scanned = (0..<doc.pageCount).filter { pi in doc.page(at: pi).map(needsOCR) ?? false }
+        #if os(macOS)
+        if useOCRia {
+            for i in scanned {
+                guard let page = doc.page(at:i) else { continue }
+                if let text = OCRia.scan(url,index:i) { ocrText[i] = text }
+                else if let native = page.string, !native.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { ocrText[i] = native }
+            }
+            scanned.removeAll { ocrText[$0] != nil }
+        }
+        #endif
         let batch = max(2, min(8, ProcessInfo.processInfo.activeProcessorCount))
         for start in stride(from: 0, to: scanned.count, by: batch) {
             autoreleasepool {
@@ -224,11 +235,22 @@ enum Extract {
                     if referenceHeadings.contains(norm) && pi > 0 { inReferences = true; break }
                     lines.append(line)
                 }
+                #if os(macOS)
+                let extracted = readTables && useOCRia && ocrText[pi] != nil ? OCRia.tables(&lines) : []
+                #endif
                 let text = clean(bodyLines(lines, firstPage: pi == 0, repeated: repeated).joined(separator: "\n"))
                 for group in passages(from: sentences(text)) {
                     chunks.append(Chunk(kind: "text", pageLabel: label, pageIndex: pi,
                                         text: group.joined(separator: " "), comment: nil, sentences: group))
                 }
+                #if os(macOS)
+                if readTables && useOCRia && ocrText[pi] != nil {
+                    for table in extracted {
+                        let s = Tables.sentences(table)
+                        if !s.isEmpty { chunks.append(Chunk(kind:"table",pageLabel:label,pageIndex:pi,text:Tables.markdown(table),comment:nil,sentences:s)) }
+                    }
+                }
+                #endif
                 if readTables, ocrText[pi] == nil, Tables.looksTabular(lines: pageLines[pi]) {
                     autoreleasepool {
                         for t in tables(on: page) {

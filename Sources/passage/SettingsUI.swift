@@ -623,6 +623,7 @@ struct QuickSearchSettings: View {
 
 struct IndexSettings: View {
     @ObservedObject var lib: Library
+    @AppStorage("useOCRia") private var useOCRia = false
     @AppStorage("readTables") private var readTables = false
 
     var body: some View {
@@ -649,6 +650,13 @@ struct IndexSettings: View {
                     .controlSize(.small)
                 }
             }
+        }
+        SwiftUI.Section("Scanned pages") {
+            Toggle("Try OCRia locally on scanned PDF pages", isOn: $useOCRia)
+                .disabled(lib.indexing || (!OCRia.available && !useOCRia))
+                .onChange(of: useOCRia) { _, on in Extract.useOCRia = on }
+            Text(OCRia.available ? "Uses LiteParse on FW-EXT for scans. Text pages keep their PDF text. Enable tables below to index detected grids. Rebuild the index to update older papers. Verify numbers against the original." : "OCRia is unavailable. Attach FW-EXT or use Apple Vision.")
+                .font(.caption).foregroundStyle(.secondary)
         }
         SwiftUI.Section("Tables") {
             Toggle("Read tables from the page images", isOn: $readTables)
