@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0
+
+- Review scanned PDFs one page at a time in Settings → Index. Compare embedded text with Apple Vision and optional OCRia. Save corrections locally without modifying the source PDF.
+- Search corrected pages and extracted tables. Passage refreshes entries when the reader, table settings or corrections change.
+- Vision works out of the box. OCRia requires a separately installed local LiteParse 2.26.0 runtime and model. This download does not include them.
+
 ## 0.12.0
 
 The Reading Room: a new main window on the Mac.
@@ -213,9 +219,3 @@ Fixes:
 ## 0.1.0
 
 - Search by meaning in PDFs, scans, highlights and Word notes; copy with an APA 7 citation; quick panel on Control-Option-Space.
-
-## 0.13.0 (local Mac build, 2026-12-23)
-
-* Settings → Index now compares PDF text, Vision and local OCRia with a page preview. Saved corrections are keyed by file and rendered page. The source PDF is never overwritten.
-* A changed reader, table preference or correction invalidates the affected PDF entry. Short corrected text is searchable. OCR tables are not duplicated as plain text.
-* The direct Mac build uses LiteParse 2.26.0 in the user's PassageOCR runtime when available. It falls back to Vision. This is a local integration, not an App Store distribution.
