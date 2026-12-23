@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0
+
+- Open a chapter map in Settings → Index → Review a PDF. Search nested bookmarks and select a chapter to jump to its page.
+- Navigate PDFs without bookmarks using automatically grouped page ranges. The source document stays unchanged.
+
 ## 0.13.0
 
 - Review scanned PDFs one page at a time in Settings → Index. Compare embedded text with Apple Vision and optional OCRia. Save corrections locally without modifying the source PDF.

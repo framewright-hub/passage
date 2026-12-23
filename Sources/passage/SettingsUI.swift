@@ -625,6 +625,7 @@ struct QuickSearchSettings: View {
 struct IndexSettings: View {
     @ObservedObject var lib: Library
     private struct SelectedPDF: Identifiable { let id=UUID(); let url:URL }
+    @State private var chapterFile:SelectedPDF?
     @State private var review:SelectedPDF?
     @AppStorage("useOCRia") private var useOCRia = false
     @AppStorage("readTables") private var readTables = false
@@ -663,6 +664,11 @@ struct IndexSettings: View {
         }
         #if !APPSTORE
         SwiftUI.Section("Review a PDF") {
+            Button("Open chapter map…") {
+                let panel = NSOpenPanel()
+                panel.allowedContentTypes = [.pdf]
+                if panel.runModal() == .OK, let url = panel.url { chapterFile = SelectedPDF(url:url) }
+            }.sheet(item:$chapterFile) { file in ChapterMap(url:file.url) }
             Button("Compare readers and correct a page…") {
                 let p=NSOpenPanel()
                 p.allowedContentTypes=[.pdf]
