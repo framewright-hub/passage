@@ -33,6 +33,16 @@ enum Indexer {
         let started = Date()
         var stats = IndexStats()
 
+        func fresh(_ path:String, _ stamp:Double, _ url:URL) -> Bool {
+            guard store.docMtime(path:path) == stamp else {return false}
+            #if os(macOS)
+            let previous=store.meta("reader-"+OCRia.id(url))
+            if previous == nil && !Extract.useOCRia && !Extract.readTables && !FileManager.default.fileExists(atPath: OCRia.folder(url).path) {return true}
+            return previous == OCRia.signature(url)
+            #else
+            return true
+            #endif
+        }
         // gather the work first so progress has a total
         var jobs: [(meta: DocMeta, load: () -> [Chunk]?)] = []
         var keep: [String: Set<String>] = ["folder": [], "zotero": [], "notes": []]
@@ -48,7 +58,7 @@ enum Indexer {
             for url in list where !Exclusions.isExcluded(url.path, folders: exclude) {
                 keep["folder"]!.insert(url.path)
                 let m = mtime(url)
-                if store.docMtime(path: url.path) == m { stats.skipped += 1; continue }
+                if fresh(url.path,m,url) { stats.skipped += 1; continue }
                 let e = sidecar[url.lastPathComponent]
                 // missing title, authors and citekey are filled in after the PDF is read (fillFolderMeta)
                 let meta = DocMeta(source: "folder", path: url.path, key: nil,
@@ -67,7 +77,7 @@ enum Indexer {
             log("Zotero: \(items.count) PDF attachments")
             for it in items where !Exclusions.isExcluded(it.pdfURL.path, folders: exclude) {
                 keep["zotero"]!.insert(it.meta.path)
-                if store.docMtime(path: it.meta.path) == it.meta.mtime { stats.skipped += 1; continue }
+                if fresh(it.meta.path,it.meta.mtime,it.pdfURL) { stats.skipped += 1; continue }
                 // annotations live in Zotero's database, so the PDF's own annotations are not read twice
                 jobs.append((it.meta, {
                     guard let r = Extract.pdf(at: it.pdfURL, includeFileAnnotations: false) else { return nil }
@@ -100,9 +110,15 @@ enum Indexer {
                 progress(i + 1, jobs.count); continue
             }
             if meta.source == "folder" { fillFolderMeta(&meta, root: pdfs) }
-            if chunks.isEmpty { log("  ! no text in \((meta.path as NSString).lastPathComponent) (scanned PDF? text recognition is not supported yet)") }
+            if chunks.isEmpty { log("  ! no text in \((meta.path as NSString).lastPathComponent) (check the scan or encryption)") }
             let vecs = embedder.embed(chunks)
             try store.write(doc: meta, chunks: chunks, vectors: vecs)
+            #if os(macOS)
+            if meta.source == "folder" || meta.source == "zotero" {
+                let url=URL(fileURLWithPath:meta.path)
+                try store.setMeta("reader-"+OCRia.id(url),OCRia.signature(url))
+            }
+            #endif
             stats.new += 1; stats.chunks += chunks.count
             log("  + \(meta.citekey)  (\(chunks.count) passages)")
             progress(i + 1, jobs.count)

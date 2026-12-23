@@ -1,3 +1,4 @@
+import UniformTypeIdentifiers
 import SwiftUI
 import AppKit
 
@@ -623,6 +624,8 @@ struct QuickSearchSettings: View {
 
 struct IndexSettings: View {
     @ObservedObject var lib: Library
+    @State private var review:URL?
+    @State private var reviewing=false
     @AppStorage("useOCRia") private var useOCRia = false
     @AppStorage("readTables") private var readTables = false
 
@@ -655,9 +658,21 @@ struct IndexSettings: View {
             Toggle("Try OCRia locally on scanned PDF pages", isOn: $useOCRia)
                 .disabled(lib.indexing || (!OCRia.available && !useOCRia))
                 .onChange(of: useOCRia) { _, on in Extract.useOCRia = on }
-            Text(OCRia.available ? "Uses LiteParse on FW-EXT for scans. Text pages keep their PDF text. Enable tables below to index detected grids. Rebuild the index to update older papers. Verify numbers against the original." : "OCRia is unavailable. Attach FW-EXT or use Apple Vision.")
+            Text(OCRia.available ? "Reading stays on this Mac. Text pages keep their PDF text. Enable tables below to index detected grids. Use Update to apply settings to existing documents." : "OCRia is unavailable. Apple Vision will read scans.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        #if !APPSTORE
+        SwiftUI.Section("Review a PDF") {
+            Button("Compare readers and correct a page…") {
+                let p=NSOpenPanel()
+                p.allowedContentTypes=[.pdf]
+                if p.runModal() == .OK,let u=p.url {review=u;reviewing=true}
+            }.sheet(isPresented:$reviewing) {
+                if let review { ScanReview(url:review,lib:lib) }
+            }
+            Text("Choose the original file in your library. Corrections stay on this Mac, linked to the file path and page image.").font(.caption).foregroundStyle(.secondary)
+        }
+        #endif
         SwiftUI.Section("Tables") {
             Toggle("Read tables from the page images", isOn: $readTables)
                 .onChange(of: readTables) { _, on in Extract.readTables = on }

@@ -20,7 +20,7 @@ enum Extract {
 
     /// Raised when the way text is read from PDFs changes; an index made by an older way is read again.
     nonisolated(unsafe) static var useOCRia = false
-    static var version: String { useOCRia ? "2-ocria-pilot" : "2" }
+    static let version = "2"
 
     /// Lines with letters only, digits and spacing removed: the same running head on page 3 and page 4 compares equal.
     static func lineKey(_ line: String) -> String {
@@ -124,7 +124,7 @@ enum Extract {
         return out
     }
 
-    struct PDFResult { var chunks: [Chunk]; var title: String?; var author: String?; var pageCount: Int; var ocrPages = 0 }
+    struct PDFResult { var chunks: [Chunk]; var title: String?; var author: String?; var pageCount: Int; var ocrPages = 0; var engines:[Int:String] = [:] }
 
     /// A page counts as scanned when its text layer holds almost nothing.
     static func needsOCR(_ page: PDFPage) -> Bool {
@@ -194,17 +194,22 @@ enum Extract {
         // A rendered page takes 20 to 30 MB, so pages are handled a few at a time: a scanned book of 500 pages
         // would otherwise need more than 10 GB before the first page is read.
         var ocrText: [Int: String] = [:]
+        var engines:[Int:String] = [:]
         let lock = NSLock()
         var scanned = (0..<doc.pageCount).filter { pi in doc.page(at: pi).map(needsOCR) ?? false }
         #if os(macOS)
-        if useOCRia {
-            for i in scanned {
-                guard let page = doc.page(at:i) else { continue }
-                if let text = OCRia.scan(url,index:i) { ocrText[i] = text }
-                else if let native = page.string, !native.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { ocrText[i] = native }
+        for i in 0..<doc.pageCount where FileManager.default.fileExists(atPath:OCRia.file(url,i).path) {
+            if let page=doc.page(at:i), let item=OCRia.saved(url,i,page) {
+                ocrText[i]=item.text
+                engines[i]="reviewed/"+item.engine
             }
-            scanned.removeAll { ocrText[$0] != nil }
         }
+        if useOCRia {
+            for i in scanned where ocrText[i] == nil {
+                if let text = OCRia.scan(url,index:i) { ocrText[i] = text; engines[i]="OCRia" }
+            }
+        }
+        scanned.removeAll { ocrText[$0] != nil }
         #endif
         let batch = max(2, min(8, ProcessInfo.processInfo.activeProcessorCount))
         for start in stride(from: 0, to: scanned.count, by: batch) {
@@ -236,15 +241,23 @@ enum Extract {
                     lines.append(line)
                 }
                 #if os(macOS)
-                let extracted = readTables && useOCRia && ocrText[pi] != nil ? OCRia.tables(&lines) : []
+                let extracted = readTables && ocrText[pi] != nil ? OCRia.tables(&lines) : []
                 #endif
                 let text = clean(bodyLines(lines, firstPage: pi == 0, repeated: repeated).joined(separator: "\n"))
-                for group in passages(from: sentences(text)) {
+                let reviewed = engines[pi]?.hasPrefix("reviewed/") == true
+                var groups = passages(from: sentences(text))
+                if reviewed || (groups.isEmpty && ocrText[pi] != nil) {
+                    let words = lines.joined(separator:" ").split(whereSeparator: { $0.isWhitespace })
+                    groups = stride(from:0,to:words.count,by:95).map { start in
+                        [words[start..<min(start+95,words.count)].joined(separator:" ")]
+                    }
+                }
+                for group in groups {
                     chunks.append(Chunk(kind: "text", pageLabel: label, pageIndex: pi,
                                         text: group.joined(separator: " "), comment: nil, sentences: group))
                 }
                 #if os(macOS)
-                if readTables && useOCRia && ocrText[pi] != nil {
+                if readTables && ocrText[pi] != nil {
                     for table in extracted {
                         let s = Tables.sentences(table)
                         if !s.isEmpty { chunks.append(Chunk(kind:"table",pageLabel:label,pageIndex:pi,text:Tables.markdown(table),comment:nil,sentences:s)) }
@@ -283,7 +296,7 @@ enum Extract {
         return PDFResult(chunks: chunks,
                          title: (attrs[PDFDocumentAttribute.titleAttribute] as? String).flatMap { $0.isEmpty ? nil : $0 },
                          author: (attrs[PDFDocumentAttribute.authorAttribute] as? String).flatMap { $0.isEmpty ? nil : $0 },
-                         pageCount: doc.pageCount, ocrPages: ocrText.count)
+                         pageCount: doc.pageCount, ocrPages: ocrText.count, engines:engines)
     }
 
     /// Text under a highlight. Highlights over several lines carry one quadrilateral per line (relative to the

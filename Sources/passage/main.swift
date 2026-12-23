@@ -71,6 +71,7 @@ do {
     case "inspect-pdf":
         guard let file = args.first, let result = Extract.pdf(at:expand(file)) else { fail("Expected readable PDF") }
         print("pages=\(result.pageCount) scanned=\(result.ocrPages)")
+        for i in result.engines.keys.sorted() { print("page=\(i+1) engine=\(result.engines[i]!)") }
         for c in result.chunks { print("[\((c.pageIndex ?? -1) + 1) \(c.kind)] \(c.text)") }
     case "index":
         let store = try Store(path: dbPath)

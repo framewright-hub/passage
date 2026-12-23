@@ -1,10 +1,45 @@
 #if os(macOS)
 import Foundation
 
-/// Local macOS pilot. Only the installed CLI is executable, never document-provided paths.
+import CryptoKit
+import PDFKit
 enum OCRia {
-    static let executable = "/Volumes/FW-EXT/AI/Passage-OCR/env/bin/lit"
-    static var available: Bool { FileManager.default.isExecutableFile(atPath: executable) }
+    static let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/PassageOCR")
+    static let engine = root.appendingPathComponent("2.26.0")
+    static var executable: String { engine.appendingPathComponent("env/bin/lit").path }
+    static var available: Bool {
+        #if APPSTORE
+        return false
+        #else
+        return FileManager.default.isExecutableFile(atPath: executable) &&
+            FileManager.default.fileExists(atPath: engine.appendingPathComponent(".cache/liteparse/models/ocria-nano/manifest.json").path)
+        #endif
+    }
+    static func digest(_ data:Data) -> String {
+        SHA256.hash(data:data).map{String(format:"%02x",$0)}.joined()
+    }
+    static func id(_ url:URL) -> String { digest(Data(url.standardizedFileURL.path.utf8)) }
+    static func folder(_ url:URL) -> URL { root.appendingPathComponent("Review").appendingPathComponent(id(url)) }
+    static func file(_ url:URL,_ i:Int) -> URL { folder(url).appendingPathComponent("page-\(i).json") }
+    struct Record:Codable { let fingerprint:String; let text:String; let engine:String }
+    static func fingerprint(_ page:PDFPage) -> String? {
+        guard let image = Extract.render(page),let data = image.dataProvider?.data else { return nil }
+        return digest(data as Data)
+    }
+    static func saved(_ url:URL,_ i:Int,_ page:PDFPage) -> Record? {
+        guard let data=try? Data(contentsOf:file(url,i)), let item=try? JSONDecoder().decode(Record.self,from:data),
+              item.fingerprint == fingerprint(page) else {return nil}
+        return item
+    }
+    static func save(_ item:Record,_ url:URL,_ i:Int) throws {
+        try FileManager.default.createDirectory(at:folder(url),withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        try JSONEncoder().encode(item).write(to:file(url,i),options:.atomic)
+    }
+    static func signature(_ url:URL) -> String {
+        let f=folder(url)
+        let rev=(try? f.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate?.timeIntervalSince1970) ?? 0
+        return "3-\(Extract.useOCRia && available)-\(Extract.readTables)-\(rev)"
+    }
     static func scan(_ file: URL, index: Int) -> String? {
         guard available, file.isFileURL, file.pathExtension.lowercased() == "pdf", index >= 0 else { return nil }
         let fm = FileManager.default
@@ -16,7 +51,7 @@ enum OCRia {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: executable)
             p.currentDirectoryURL = dir
-            p.environment = ["HOME":fm.homeDirectoryForCurrentUser.path,"PATH":"/usr/bin:/bin","PYTHONNOUSERSITE":"1","TMPDIR":dir.path]
+            p.environment = ["HOME":engine.path,"HF_HUB_OFFLINE":"1","PATH":"/usr/bin:/bin","PYTHONNOUSERSITE":"1","TMPDIR":dir.path]
             p.arguments = ["parse",file.path,"--ocr-backend","ocria-nano","--target-pages",String(index+1),"--format","markdown","--no-links","-q","-o",out.path]
             p.standardInput = FileHandle.nullDevice
             p.standardError = FileHandle.nullDevice
