@@ -1,10 +1,5 @@
 import Foundation
 import CoreGraphics
-#if canImport(AppKit)
-import AppKit
-#else
-import UIKit
-#endif
 
 /// A paper as a Word document (Office Open XML), written by Passage itself so iPadOS, which has no
 /// Word writer, gets the same document as the PDF: the text comes from `Manuscript.attributed`, so
@@ -36,7 +31,7 @@ enum WordWriter {
         var start = 0
         var breakBefore = false
         func paragraph(_ r: NSRange, styleAt: Int) {
-            let style = styleAt < attr.length ? attr.attribute(.paragraphStyle, at: styleAt, effectiveRange: nil) as? NSParagraphStyle : nil
+            let style = styleAt < attr.length ? attr.attribute(Platform.paragraphKey, at: styleAt, effectiveRange: nil) as? PlatformParagraphStyle : nil
             body += "<w:p>" + properties(style, breakBefore: breakBefore) + runs(attr, r) + "</w:p>"
             breakBefore = false
         }
@@ -61,7 +56,7 @@ enum WordWriter {
     private static func tw(_ points: CGFloat) -> Int { Int((points * 20).rounded()) }
 
     /// Paragraph properties in the order the schema asks for: page break, tabs, spacing, indent, alignment.
-    static func properties(_ p: NSParagraphStyle?, breakBefore: Bool) -> String {
+    static func properties(_ p: PlatformParagraphStyle?, breakBefore: Bool) -> String {
         var x = "<w:pPr>"
         if breakBefore { x += "<w:pageBreakBefore/>" }
         if let tabs = p?.tabStops, !tabs.isEmpty {
@@ -88,7 +83,7 @@ enum WordWriter {
     static func runs(_ attr: NSAttributedString, _ r: NSRange) -> String {
         guard r.length > 0 else { return "" }
         var x = ""
-        attr.enumerateAttribute(.font, in: r) { value, range, _ in
+        attr.enumerateAttribute(Platform.fontKey, in: r) { value, range, _ in
             let text = (attr.string as NSString).substring(with: range)
             var props = ""
             if let f = value as? PlatformFont {

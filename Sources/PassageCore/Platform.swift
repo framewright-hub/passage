@@ -70,3 +70,9 @@ enum Platform {
     static let deviceName = "iPad"
 }
 #endif
+
+typealias PlatformParagraphStyle = NSParagraphStyle
+extension Platform {
+    static var paragraphKey: NSAttributedString.Key { .paragraphStyle }
+    static var fontKey: NSAttributedString.Key { .font }
+}
