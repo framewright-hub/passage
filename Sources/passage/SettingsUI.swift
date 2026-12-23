@@ -624,8 +624,8 @@ struct QuickSearchSettings: View {
 
 struct IndexSettings: View {
     @ObservedObject var lib: Library
-    @State private var review:URL?
-    @State private var reviewing=false
+    private struct SelectedPDF: Identifiable { let id=UUID(); let url:URL }
+    @State private var review:SelectedPDF?
     @AppStorage("useOCRia") private var useOCRia = false
     @AppStorage("readTables") private var readTables = false
 
@@ -666,9 +666,9 @@ struct IndexSettings: View {
             Button("Compare readers and correct a page…") {
                 let p=NSOpenPanel()
                 p.allowedContentTypes=[.pdf]
-                if p.runModal() == .OK,let u=p.url {review=u;reviewing=true}
-            }.sheet(isPresented:$reviewing) {
-                if let review { ScanReview(url:review,lib:lib) }
+                if p.runModal() == .OK,let u=p.url {review=SelectedPDF(url:u)}
+            }.sheet(item:$review) { document in
+                ScanReview(url:document.url,lib:lib)
             }
             Text("Choose the original file in your library. Corrections stay on this Mac, linked to the file path and page image.").font(.caption).foregroundStyle(.secondary)
         }
@@ -677,7 +677,7 @@ struct IndexSettings: View {
             Toggle("Read tables from the page images", isOn: $readTables)
                 .onChange(of: readTables) { _, on in Extract.readTables = on }
             Text(readTables
-                 ? "On for papers read from now on. Pages that look like they hold a table are read with Apple Vision on this Mac and each table is added as a passage you can search and quote. To include papers already in your library, use Rebuild Index below. Reading is slower, and a table can be read wrongly: check it against the PDF before you quote it."
+                 ? "On for papers read from now on. Tables are detected locally with the selected reader and each table is added as a passage you can search and quote. Use Update Now below to apply this setting to existing papers. Reading is slower, and a table can be read wrongly: check it against the PDF before you quote it."
                  : "Off. When on, tables in your PDFs become searchable passages (for example \"which model had the highest score\"). Everything is read on this Mac.")
                 .font(.caption).foregroundStyle(.secondary)
         }
